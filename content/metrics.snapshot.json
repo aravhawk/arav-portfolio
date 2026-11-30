@@ -1,80 +1,80 @@
 {
   "schemaVersion": 1,
-  "retrievedAt": "2026-11-23T22:28:14.985Z",
+  "retrievedAt": "2026-11-30T23:56:18.372Z",
   "ollama": {
-    "retrievedAt": "2026-11-23T22:28:14.985Z",
+    "retrievedAt": "2026-11-30T23:56:18.000Z",
     "source": "https://ollama.com/aravhawk",
     "endpoints": [
       "https://ollama.com/aravhawk",
       "https://ollama.com/aravhawk/<model>"
     ],
-    "total": 18349,
+    "total": 18407,
     "models": [
       {
         "name": "qwen3.5-opus-4.6",
-        "pulls": 9492,
+        "pulls": 9521,
         "url": "https://ollama.com/aravhawk/qwen3.5-opus-4.6",
         "uploadedAt": "2026-04-01T03:58:00.000Z"
       },
       {
         "name": "llama4",
-        "pulls": 7366,
+        "pulls": 7375,
         "url": "https://ollama.com/aravhawk/llama4",
         "uploadedAt": "2025-04-11T02:23:00.000Z"
       },
       {
         "name": "gemma4",
-        "pulls": 1293,
+        "pulls": 1309,
         "url": "https://ollama.com/aravhawk/gemma4",
         "uploadedAt": "2026-04-14T04:54:00.000Z"
       },
       {
         "name": "qwen3.6",
-        "pulls": 198,
+        "pulls": 202,
         "url": "https://ollama.com/aravhawk/qwen3.6",
         "uploadedAt": "2026-04-25T01:34:00.000Z"
       }
     ]
   },
   "npm": {
-    "retrievedAt": "2026-11-23T22:28:14.985Z",
+    "retrievedAt": "2026-11-30T23:56:18.000Z",
     "source": "https://www.npmjs.com/package/@aravhawk/cc-switch",
     "endpoints": [
       "https://api.npmjs.org/downloads/range/<start>:<end>/<package>",
       "https://api.npmjs.org/downloads/point/last-month/<package>"
     ],
-    "allTime": 10066,
-    "lastMonth": 645,
+    "allTime": 10290,
+    "lastMonth": 809,
     "packages": [
       {
         "name": "@aravhawk/cc-switch",
         "firstPublished": "2026-02-01",
-        "allTime": 10066,
-        "lastMonth": 645,
+        "allTime": 10290,
+        "lastMonth": 809,
         "url": "https://www.npmjs.com/package/@aravhawk/cc-switch"
       }
     ]
   },
   "contributions": {
-    "retrievedAt": "2026-11-23T22:28:14.985Z",
+    "retrievedAt": "2026-11-30T23:56:18.000Z",
     "source": "https://github.com/aravhawk",
     "endpoints": [
       "https://github.com/users/aravhawk/contributions?from=<YYYY>-01-01&to=<YYYY>-12-31",
       "https://github.com/users/aravhawk/contributions"
     ],
-    "lifetime": 3571,
+    "lifetime": 5928,
     "byYear": {
       "2021": 11,
       "2022": 16,
       "2023": 2,
       "2024": 162,
       "2025": 186,
-      "2026": 3194
+      "2026": 5551
     },
-    "last12Months": 3203
+    "last12Months": 5559
   },
   "mergedPrs": {
-    "retrievedAt": "2026-11-23T22:28:14.985Z",
+    "retrievedAt": "2026-11-30T23:56:18.372Z",
     "source": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk+-user%3Aaravhawk+-user%3Ainfiniflop+-user%3A2ALabz+-user%3Anextup-inspired+-user%3Anavkarcaterers+-repo%3AAvinashDevineni%2FThrasherAndChambersWebsite+-repo%3AKanishksasi%2FInvesto&type=pullrequests",
     "totalSource": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk&type=pullrequests",
     "endpoints": [
@@ -93,7 +93,7 @@
     ],
     "requireMergedByOther": false,
     "upstream": 16,
-    "total": 128,
+    "total": 271,
     "ledger": [
       {
         "repo": "pingdotgg/t3code",
