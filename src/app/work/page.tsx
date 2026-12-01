@@ -2,12 +2,12 @@ import type { Metadata } from 'next';
 import { Link } from '@/components/Link';
 import { ViewTransition } from 'react';
 import { Arrow } from '@/components/bits';
-import { LiveNumber } from '@/components/LiveNumber';
+import { RecognitionLines } from '@/components/RecognitionLines';
 import { WAY_TO_WORK, WAY_TO_WRITING } from '@/components/NextBand';
 import { PageShell } from '@/components/PageShell';
 import { sceneOf } from '@/water/registry';
 import { FeatStill } from '@/components/work/still-pictures';
-import { CC_SWITCH_SINCE, PROJECTS, RECOGNITION } from '@/content/projects';
+import { CC_SWITCH_SINCE, PROJECTS } from '@/content/projects';
 import { pageMeta } from '@/lib/meta';
 import { workLd } from '@/lib/work-ld';
 import { formatAsOf, formatCount, getMetrics } from '@/lib/metrics';
@@ -34,7 +34,6 @@ export default async function Work() {
     ollama: `${formatCount(m.ollama.total.value)} pulls across ${m.ollama.models.length} models`,
     'cc-switch': `${formatCount(m.npm.allTime.value)} npm downloads since ${CC_SWITCH_SINCE}`,
   };
-  const year = m.contributions.byYear[RECOGNITION.year];
 
   return (
     <PageShell
@@ -82,29 +81,7 @@ export default async function Work() {
           Recognition
         </h2>
         <ul className="recog">
-          <li>{RECOGNITION.devday}.</li>
-          <li>
-            {RECOGNITION.veritas.award}. {RECOGNITION.veritas.result}.
-          </li>
-          <li>
-            {RECOGNITION.press.text}.{' '}
-            <a className="link" href={RECOGNITION.press.href} target="_blank" rel="noopener noreferrer">
-              Article <Arrow out />
-            </a>
-          </li>
-          {year ? (
-            <li>
-              <LiveNumber
-                value={year}
-                from={year}
-                source={m.contributions.total.source}
-                asOf={formatAsOf(m.contributions.total.asOf)}
-                what={`GitHub contributions in ${RECOGNITION.year}`}
-                tip={false}
-              />{' '}
-              GitHub contributions in {RECOGNITION.year}.
-            </li>
-          ) : null}
+          <RecognitionLines m={m} countClass="metric" linkClass="recog-link" />
         </ul>
         <p className="small footnote">
           Live numbers on this site are read from{' '}

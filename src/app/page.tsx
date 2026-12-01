@@ -11,7 +11,7 @@ import { Film } from '@/components/flight/Film';
 import { ProfileSwitch } from '@/components/home/ProfileSwitch';
 import { FlightStage } from '@/components/FlightStage';
 import { LiveNumber } from '@/components/LiveNumber';
-import { CC_SWITCH_SINCE, PROJECTS, RECOGNITION, type Project, type ProjectMedia } from '@/content/projects';
+import { CC_SWITCH_SINCE, PROJECTS, type Project, type ProjectMedia } from '@/content/projects';
 import { KIND } from '@/content/kinds';
 import { formatAsOf, formatCount, getMetrics } from '@/lib/metrics';
 import { THEME_COLOR } from '@/lib/site';
@@ -170,7 +170,6 @@ export default async function Home() {
   // The widest stream, said in the words beside it: how many of the count are its own, and between which days they were merged.
   const lead = repos[0];
   const leadDays = lead ? m.mergedPrs.ledger.filter((e) => e.repo === lead.repo).map((e) => e.mergedAt).sort() : [];
-  const yearCount = m.contributions.byYear[RECOGNITION.year];
 
   type RenderBlock = (section: typeof timeline[number], steps: Build, project: Project) => React.ReactNode;
   const blocks: Record<NonNullable<(typeof timeline)[number]['layout']>, RenderBlock> = {
@@ -504,19 +503,7 @@ export default async function Home() {
             <Interests
               timing={delta}
               recogUntil={+(section.stop + (section.steps?.leave ?? STEPS.leave) - RECOG_EARLY).toFixed(3)}
-              year={
-                yearCount ? (
-                  <LiveNumber
-                    className="fl-count"
-                    value={yearCount}
-                    from={yearCount}
-                    source={m.contributions.total.source}
-                    asOf={formatAsOf(m.contributions.total.asOf)}
-                    what={`GitHub contributions in ${RECOGNITION.year}`}
-                    tip={false}
-                  />
-                ) : null
-              }
+              m={m}
             />
           </div>
           <div className="fl-still fl-pool" aria-hidden="true" />

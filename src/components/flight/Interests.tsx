@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Arrow } from '@/components/bits';
-import { RECOGNITION } from '@/content/projects';
+import { RecognitionLines } from '@/components/RecognitionLines';
+import type { SiteMetrics } from '@/lib/metrics';
 
 type Attributes = { 'data-at': number; 'data-in'?: boolean };
 type Timing = { eyebrow: Attributes; title: Attributes; line: Attributes; meta?: Attributes; act: Attributes };
@@ -8,11 +9,12 @@ type Timing = { eyebrow: Attributes; title: Attributes; line: Attributes; meta?:
 /**
  * The delta's block: what he is recognised for (lines, never cards) and what
  * comes next. (The sentence of interests was cut at the owner's word, 22
- * November 2026: it comes back only as a designed piece, never as a list.) `year` is the live count of the year's
- * contributions (already a readout). When it was read is not said here: that
- * is said once, in the small line at the ending's foot.
+ * November 2026: it comes back only as a designed piece, never as a list.) The
+ * lines are `RecognitionLines`, the same as /work's; their counts are live
+ * readouts. When they were read is not said here: that is said once, in the
+ * small line at the ending's foot.
  */
-export function Interests({ timing: delta, year, recogUntil }: { timing: Timing; year?: React.ReactNode; /** Where, in screens, the label and the recognition lines leave, when that is before the block does. */ recogUntil?: number }) {
+export function Interests({ timing: delta, m, recogUntil }: { timing: Timing; m: SiteMetrics; /** Where, in screens, the label and the recognition lines leave, when that is before the block does. */ recogUntil?: number }) {
   const until = recogUntil == null ? {} : { 'data-fl-until': recogUntil };
   return (
     <>
@@ -20,20 +22,7 @@ export function Interests({ timing: delta, year, recogUntil }: { timing: Timing;
         Recognition
       </p>
       <ul className="fl-unit fl-recog" {...delta.title} {...until}>
-        <li>{RECOGNITION.devday}.</li>
-        <li>{RECOGNITION.veritas.home}.</li>
-        <li>
-          In a{' '}
-          <a className="fl-recog-link" href={RECOGNITION.press.href} target="_blank" rel="noopener noreferrer">
-            Business Insider story
-          </a>
-          , May 2026.
-        </li>
-        {year ? (
-          <li>
-            {year} GitHub contributions in {RECOGNITION.year}.
-          </li>
-        ) : null}
+        <RecognitionLines m={m} countClass="fl-count" linkClass="fl-recog-link" />
       </ul>
       <p className="fl-line fl-into-next" {...(delta.meta ?? delta.line)}>
         Next: a company, a research paper, and code in tools you open daily.

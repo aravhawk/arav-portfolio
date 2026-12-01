@@ -1099,6 +1099,11 @@ html[data-picture] .flight-root > .fl-poster {
 @media (max-height: 480px) and (min-width: 600px) {
   .fl .fl-recog {
     max-width: min(52ch, 78vw);
+    gap: 3px;
+  }
+  /* Seven lines: the line under them takes the width too, so it stands in one row. */
+  .fl-block > .fl-into-next {
+    max-width: min(72ch, 78vw);
   }
 }
 .fl-recog-link {

@@ -2269,9 +2269,10 @@
   line-height: 1.32;
   color: var(--ink);
 }
-.recog .link {
-  font-size: 1rem;
-  white-space: nowrap;
+.recog-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.16em;
 }
 .recog .metric {
   font-variant-numeric: tabular-nums;

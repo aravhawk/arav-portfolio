@@ -510,22 +510,26 @@ export const projectBySlug = (slug: string) => PROJECTS.find((p) => p.slug === s
 export const CC_SWITCH_SINCE = 'February 1, 2026';
 
 /**
- * What he is recognised for: lines, never cards. The year's contributions
- * are read live (src/lib/metrics) and said with the date they were read.
+ * What he is recognised for: one short line each, never cards and never a paragraph (the owner's word, 1 December
+ * 2026: highlights, balanced, none outweighing the rest). The home page and /work say the same lines
+ * (`src/components/RecognitionLines.tsx`). The three counts are live readouts (src/lib/metrics); when they were read
+ * is said once, at the page's foot.
  */
 export const RECOGNITION = {
   devday: 'Selected for OpenAI DevDay 2026',
-  /** Placed roughly, not by a verified rank. The scholarship is program credit, never cash or funding. */
-  veritas: {
-    award: 'Honorable Mention at the Veritas AI International High School Hackathon 2026, for OxyDrop',
-    result: 'Roughly the top 20 of more than 1,000 entries, with a $1,500 Veritas AI program scholarship',
-    /** The home page's line, a little tighter, as its Business Insider line is: the block stands at the foot of a short frame. */
-    home: 'Honorable Mention, Veritas AI International High School Hackathon 2026, for OxyDrop. Roughly the top 20 of 1,000+ entries, with a $1,500 Veritas AI program scholarship',
-  },
+  /** The story of May 2026. Never his age, city or grade. */
   press: {
-    text: 'In a Business Insider story on coders who keep their laptops open in public, May 2026',
+    outlet: 'Business Insider',
+    when: 'May 2026',
     href: 'https://www.businessinsider.com/coders-keep-laptops-open-in-public-ai-agent-2026-5',
   },
+  /** The npm package the downloads line counts (the unscoped name is not his). */
+  npmPackage: '@aravhawk/cc-switch',
+  /** The repository whose merged pull requests the upstream line counts, read from the same ledger as the headline count. */
+  upstreamRepo: 'pingdotgg/t3code',
+  /** The same win the Ask Around station names; listed once. No prize figure. */
+  askAround: 'Winner, Belweave’s Notify Weekend 01, for Ask Around',
+  veritas: 'Honorable Mention, Veritas AI Hackathon 2026',
   /** The year the contributions line counts. */
   year: '2026',
 };
