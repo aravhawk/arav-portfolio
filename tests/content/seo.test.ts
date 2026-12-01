@@ -75,20 +75,26 @@ describe('the one address', () => {
   });
 });
 
-describe('the Veritas recognition line', () => {
-  it('says the same facts on the home page (the tighter line) and on /work (the fuller one)', async () => {
+describe('the recognition lines', () => {
+  it('are short highlights, never a paragraph: one sentence each, none outweighing the rest', async () => {
     const { RECOGNITION } = await import('@/content/projects');
-    const work = `${RECOGNITION.veritas.award}. ${RECOGNITION.veritas.result}`;
-    for (const line of [RECOGNITION.veritas.home, work]) {
-      expect(line).toContain('Honorable Mention');
-      expect(line).toContain('Veritas AI International High School Hackathon 2026');
-      expect(line).toContain('OxyDrop');
-      expect(line).toContain('Roughly');
-      expect(line).toMatch(/top 20 of (more than 1,000|1,000\+) entries/);
-      expect(line).toContain('$1,500 Veritas AI program scholarship');
-      expect(line).not.toMatch(/—|cash|funding|prize/i);
-      expect(line).not.toMatch(/\.$/);
+    const lines = [RECOGNITION.devday, RECOGNITION.askAround, RECOGNITION.veritas];
+    for (const line of lines) {
+      expect(line.length).toBeLessThanOrEqual(60);
+      expect(line).not.toMatch(/[.;]|—|–/);
+      expect(line).not.toMatch(/cash|funding|prize|\$|1st overall/i);
     }
-    expect(RECOGNITION.veritas.home.length).toBeLessThan(work.length);
+    expect(RECOGNITION.veritas).toBe('Honorable Mention, Veritas AI Hackathon 2026');
+    expect(RECOGNITION.veritas).not.toMatch(/OxyDrop|top 20|scholarship/i);
+    expect(RECOGNITION.npmPackage).toBe('@aravhawk/cc-switch');
+    expect(RECOGNITION.upstreamRepo).toBe('pingdotgg/t3code');
+  });
+
+  it('are the same list on the home page and on /work', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
+    expect(read('src/components/flight/Interests.tsx')).toContain('<RecognitionLines');
+    expect(read('src/app/work/page.tsx')).toContain('<RecognitionLines');
   });
 });

@@ -85,14 +85,21 @@ keeps the order its world was built in.
 | TensorPoW | A research implementation. No speed claim. |
 | envfetch | Only what its repository says (README, languages, the v1.1.0 release of June 4, 2026). No star count, no praise. Its commands are set as text from the README. |
 
-Recognition is lines, never cards (`RECOGNITION`): "Selected for
-OpenAI DevDay 2026" (about him, never under Infiniview); the Veritas
-AI International High School Hackathon 2026 Honorable Mention for
-OxyDrop (roughly top 20 of more than 1,000 entries, never an exact
-rank; the $1,500 Veritas AI program scholarship is program credit,
-never cash or funding; OxyDrop is named in the line only, with no
-card, station or link); the Business Insider story of May 2026, without his age, city or grade;
-his GitHub contributions in 2026, read live (the date is the footer's).
+Recognition is short lines, never cards and never a paragraph
+(`RECOGNITION`, rendered by `RecognitionLines` on the home page and
+/work alike): highlights of even weight, one sentence each, none
+running to a second clause. In order: "Selected for OpenAI DevDay
+2026" (about him, never under Infiniview); featured in Business
+Insider, May 2026 (linked to the story; without his age, city or
+grade); the npm downloads of `@aravhawk/cc-switch`, read live; his
+merged pull requests to `pingdotgg/t3code`, read live from the same
+ledger as the upstream count; "Winner, Belweave's Notify Weekend 01,
+for Ask Around" (the station's win, listed once, no prize figure);
+"Honorable Mention, Veritas AI Hackathon 2026" (no rank, entry count,
+scholarship or project name); his GitHub contributions in 2026, read
+live. The counts carry no tip and no "as of" (the date is the
+footer's). Not here: Infiniflop Labs (said just above it on the home
+page) and Kilo Bench's prize (its station's line).
 
 Nothing else is shown: no archive, no "also" list, no project the
 owner holds back or has dropped, no bot name beyond the two above.
@@ -108,6 +115,8 @@ pages' designed pieces say), `src/components/flight/` (the home
 page's own sentences), `src/lib/subscribe/messages.ts` (what the
 newsletter's field says). The post in `content/posts/` is the owner's
 own writing and is not edited.
+
+Change log: 2026-12-01: recognition rebalanced to seven one-line highlights, the Veritas paragraph cut to a line.
 
 Change log: 2026-11-22 R3: envfetch, the tenth; a project added becomes a station; the count.
 
