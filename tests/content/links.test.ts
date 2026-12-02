@@ -11,7 +11,7 @@ import { CONTACT, PROJECTS, RECOGNITION, projectBySlug } from '@/content/project
 describe('project links', () => {
   const all = [
     ...PROJECTS.flatMap((p) => p.links.map((l) => ({ where: p.slug, ...l }))),
-    { where: 'recognition', label: 'press', href: RECOGNITION.press.href },
+    ...RECOGNITION.filter((r) => r.href).map((r) => ({ where: 'recognition', label: r.name, href: r.href! })),
     ...Object.entries(CONTACT).map(([key, href]) => ({ where: 'contact', label: key, href })),
   ];
 

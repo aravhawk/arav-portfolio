@@ -1087,32 +1087,79 @@ html[data-picture] .flight-root > .fl-poster {
 
 /* ---------- the delta: what he is into ---------- */
 
-/* What he is recognised for: lines in the display face, one to a fact, at the size of a figure's unit. */
+/* What he is recognised for: a ledger. A row is who gave it (the display face, at the size of a figure's unit),
+   what it was (mono, the eyebrow's size) and the year, on one baseline, under a hairline. The names stand in one
+   column and the years in another, so the eye runs down either. */
 .fl .fl-recog {
   display: grid;
-  gap: clamp(6px, 1vh, 12px);
-  max-width: min(26ch, 86vw);
+  grid-template-columns: auto auto auto;
+  column-gap: clamp(20px, 2vw, 32px);
+  max-width: 92vw;
   color: var(--ink);
 }
-/* A short, wide frame (a phone on its side) has the block's foot at the frame's foot and little height above it:
-   the lines take more of the width, so they stand in fewer rows and the label stays clear of the navigation. */
-@media (max-height: 480px) and (min-width: 600px) {
+.fl-recog > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: clamp(7px, 1.15vh, 11px) 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.fl-recog > li:last-child {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.fl-recog .rl-name {
+  font-family: var(--font-display);
+  font-size: var(--fl-unit);
+  font-weight: 620;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.fl-recog .rl-what,
+.fl-recog .rl-year {
+  font-family: var(--font-mono);
+  font-size: var(--fl-eyebrow);
+  font-weight: 520;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.fl-recog .rl-year {
+  text-align: right;
+}
+/* An upright frame: the name and its year share a row, and what it was stands under the name. */
+@media (max-width: 720px) {
   .fl .fl-recog {
-    max-width: min(52ch, 78vw);
-    gap: 3px;
+    grid-template-columns: 1fr auto;
+    width: 100%;
+    max-width: 26rem;
   }
-  /* Seven lines: the line under them takes the width too, so it stands in one row. */
+  .fl-recog > li {
+    padding: 8px 0 9px;
+  }
+  .fl-recog .rl-what {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 3px;
+  }
+}
+/* A short, wide frame (a phone on its side) has the block's foot at the frame's foot and little height above it:
+   the rows close up, so the label stays clear of the navigation. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .fl-recog > li {
+    padding: 2px 0;
+  }
+  .fl-recog .rl-name {
+    font-size: var(--fl-line);
+  }
   .fl-block > .fl-into-next {
     max-width: min(72ch, 78vw);
   }
 }
 .fl-recog-link {
   text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.16em;
-}
-.fl-recog .fl-count {
-  font: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 
 /* The block stands on the west bank, lower left; the channels keep the right. */

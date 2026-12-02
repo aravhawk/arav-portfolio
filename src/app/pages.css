@@ -2261,22 +2261,58 @@
   grid-template-columns: 2.6rem minmax(0, 1fr) 56px;
   padding: clamp(22px, 2.6vw, 44px) 0;
 }
+/* A ledger, as on the home page: who gave it, what it was, the year, on one baseline over a hairline. */
 .recog {
   display: grid;
-  gap: clamp(10px, 1vw, 16px);
-  max-width: 62ch;
-  font-size: var(--pg-lead);
-  line-height: 1.32;
+  grid-template-columns: auto 1fr auto;
+  column-gap: clamp(20px, 3vw, 56px);
+  max-width: 62rem;
   color: var(--ink);
+}
+.recog > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: clamp(14px, 1.3vw, 20px) 0;
+  border-top: 1px solid var(--line-2);
+}
+.recog > li:last-child {
+  border-bottom: 1px solid var(--line-2);
+}
+.recog .rl-name {
+  font-family: var(--font-display);
+  font-size: var(--pg-lead);
+  font-weight: 620;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.recog .rl-what,
+.recog .rl-year {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums slashed-zero;
+  color: var(--ink-2);
+}
+.recog .rl-year {
+  text-align: right;
+}
+@media (max-width: 720px) {
+  .recog {
+    grid-template-columns: 1fr auto;
+  }
+  .recog .rl-what {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 4px;
+  }
 }
 .recog-link {
   text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.16em;
-}
-.recog .metric {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 .empty {
   padding: var(--s-7) 0;
