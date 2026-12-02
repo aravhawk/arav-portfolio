@@ -510,27 +510,24 @@ export const projectBySlug = (slug: string) => PROJECTS.find((p) => p.slug === s
 export const CC_SWITCH_SINCE = 'February 1, 2026';
 
 /**
- * What he is recognised for: a ledger of honours, never cards and never a paragraph (the owner's word, 2 December
- * 2026: highlights of even weight, nothing a project's own station already says, no counts). A row is who gave it,
- * what it was in a few words, and the year. The home page and /work show the same rows
- * (`src/components/RecognitionLines.tsx`). Not here: the Kilo prize and the Notify Weekend win (their stations say
- * them), downloads, pull requests and contribution counts (the stations count them). Veritas is one row: no rank,
- * entry count, scholarship or project name.
+ * What he is recognised for: one short line each, never cards and never a paragraph (the owner's word, 1 December
+ * 2026: highlights, balanced, none outweighing the rest). The home page and /work say the same lines
+ * (`src/components/RecognitionLines.tsx`). Nothing a station already says is repeated here (the Kilo prize, the
+ * Notify Weekend 01 win, npm downloads, merged pull requests), and there are no counts.
  */
-export const RECOGNITION: readonly { name: string; what: string; year: string; href?: string }[] = [
-  { name: 'OpenAI DevDay', what: 'Selected to attend', year: '2026' },
-  {
-    /** The story of May 2026. Never his age, city or grade. */
-    name: 'Business Insider',
-    what: 'Featured',
-    year: '2026',
+export const RECOGNITION = {
+  devday: 'Selected for OpenAI DevDay 2026',
+  /** The story of May 2026. Never his age, city or grade. */
+  press: {
+    outlet: 'Business Insider',
+    when: 'May 2026',
     href: 'https://www.businessinsider.com/coders-keep-laptops-open-in-public-ai-agent-2026-5',
   },
-  { name: 'CyberPatriot', what: '#1 in Arkansas, round 1', year: '2026' },
-  { name: 'Veritas AI Hackathon', what: 'Honorable Mention', year: '2026' },
-  { name: 'DECA', what: '3rd at Arkansas SCDC, ICDC qualified', year: '2025' },
-  { name: 'VEX Robotics', what: '1st at Regionals, Excellence Award', year: '2025' },
-];
+  cyberPatriot: '1st in Arkansas, CyberPatriot 2026',
+  /** One line: no rank, entry count, scholarship or project name. */
+  veritas: 'Honorable Mention, Veritas AI Hackathon 2026',
+  vex: '1st at VEX Robotics Regionals, Excellence Award',
+};
 
 /**
  * The ways to reach him: X, LinkedIn and GitHub, and his resume. There is no email address on this site, in any form
