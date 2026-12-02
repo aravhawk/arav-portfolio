@@ -85,21 +85,22 @@ keeps the order its world was built in.
 | TensorPoW | A research implementation. No speed claim. |
 | envfetch | Only what its repository says (README, languages, the v1.1.0 release of June 4, 2026). No star count, no praise. Its commands are set as text from the README. |
 
-Recognition is short lines, never cards and never a paragraph
+Recognition is a ledger of honours, never cards and never a paragraph
 (`RECOGNITION`, rendered by `RecognitionLines` on the home page and
-/work alike): highlights of even weight, one sentence each, none
-running to a second clause. In order: "Selected for OpenAI DevDay
-2026" (about him, never under Infiniview); featured in Business
-Insider, May 2026 (linked to the story; without his age, city or
-grade); the npm downloads of `@aravhawk/cc-switch`, read live; his
-merged pull requests to `pingdotgg/t3code`, read live from the same
-ledger as the upstream count; "Winner, Belweave's Notify Weekend 01,
-for Ask Around" (the station's win, listed once, no prize figure);
-"Honorable Mention, Veritas AI Hackathon 2026" (no rank, entry count,
-scholarship or project name); his GitHub contributions in 2026, read
-live. The counts carry no tip and no "as of" (the date is the
-footer's). Not here: Infiniflop Labs (said just above it on the home
-page) and Kilo Bench's prize (its station's line).
+/work alike). A row is three short parts on one baseline, under a
+hairline: who gave it (the display face), what it was in a few words
+(mono), and the year. No row is a sentence and none outweighs the
+rest. In order: OpenAI DevDay, "Selected to attend" (about him, never
+under Infiniview; never "speaker"); Business Insider, "Featured"
+(the name links to the story of May 2026; without his age, city or
+grade); CyberPatriot, "#1 in Arkansas, round 1"; Veritas AI
+Hackathon, "Honorable Mention" (one row: no rank, entry count,
+scholarship or project name); DECA, "3rd at Arkansas SCDC, ICDC
+qualified"; VEX Robotics, "1st at Regionals, Excellence Award".
+Not here, because a station already says it: the Kilo prize, the
+Notify Weekend 01 win, npm downloads, merged pull requests. Not here
+at all: contribution counts, streaks, scores, anything pending.
+Infiniflop Labs is said just above it on the home page.
 
 Nothing else is shown: no archive, no "also" list, no project the
 owner holds back or has dropped, no bot name beyond the two above.
@@ -115,6 +116,8 @@ pages' designed pieces say), `src/components/flight/` (the home
 page's own sentences), `src/lib/subscribe/messages.ts` (what the
 newsletter's field says). The post in `content/posts/` is the owner's
 own writing and is not edited.
+
+Change log: 2026-12-02: recognition is a six-row ledger of honours; the counts and the two wins the stations already say are out.
 
 Change log: 2026-12-01: recognition rebalanced to seven one-line highlights, the Veritas paragraph cut to a line.
 

@@ -503,7 +503,6 @@ export default async function Home() {
             <Interests
               timing={delta}
               recogUntil={+(section.stop + (section.steps?.leave ?? STEPS.leave) - RECOG_EARLY).toFixed(3)}
-              m={m}
             />
           </div>
           <div className="fl-still fl-pool" aria-hidden="true" />
