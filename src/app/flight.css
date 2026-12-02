@@ -1156,6 +1156,41 @@ html[data-picture] .flight-root > .fl-poster {
     max-width: min(72ch, 78vw);
   }
 }
+/* The ledger's own lee. The picture keeps calm ground under every block, but only where the picture is the delta:
+   while another frame stands behind these words (the first still, where the live picture has not
+   reached the delta, or the floes as the block leaves) small mono type can land on dark ice or open water. So the ledger
+   carries a little of its ground with it: the theme's snow or dusk, thickest under the rows and thinning to nothing
+   in every direction, with no edge, no corner and no blur of the scene. It is not a panel: on the delta's own snow
+   it cannot be told from the ground. Only where the picture runs; the plain page has a flat ground already. */
+html[data-flight='on'] .fl .fl-recog {
+  /* (The delta's snow at its own hour, by day and before dawn: measured under the rows at 1440 by 900.) */
+  --recog-lee: rgb(228 214 211 / 0.62);
+  position: relative;
+  isolation: isolate;
+}
+:root[data-theme='dark'][data-flight='on'] .fl .fl-recog {
+  --recog-lee: rgb(96 78 88 / 0.62);
+}
+/* (The lee reaches past the list, under the label over it and the line under it: they stand on it, not in it.) */
+html[data-flight='on'] .fl-into-words > :is(.fl-eyebrow, .fl-into-next) {
+  position: relative;
+  z-index: 1;
+}
+html[data-flight='on'] .fl .fl-recog::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  /* (Up past the label, which stands over the first rule, and a way out on the other sides: each ramp ends where the type begins.) */
+  inset: -5rem -5rem -3rem -2.5rem;
+  background: var(--recog-lee);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 5rem), transparent),
+    linear-gradient(to bottom, transparent, #000 3.4rem, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 5rem), transparent),
+    linear-gradient(to bottom, transparent, #000 3.4rem, #000 calc(100% - 3rem), transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  pointer-events: none;
+}
 .fl-recog-link {
   text-decoration: underline;
   text-decoration-thickness: 1px;

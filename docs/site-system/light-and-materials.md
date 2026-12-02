@@ -129,8 +129,14 @@ enough to the eye to be read, whole inside the frame at every width.
   close shadow, corners at `--r-2`.
 - Words stand on the picture's own calm ground (a lee the scene
   keeps under every block), never on a card.
+- The one exception in kind, not in rule: the Recognition ledger carries its
+  own lee (`.fl-recog::before` in `src/app/flight.css`), a wash of the delta's
+  ground colour with no edge and no blur, so its small mono columns read
+  when a frame other than the delta's stands behind them. On the delta's
+  snow it cannot be seen. It is not a pattern for other blocks.
 - Inner pages stand on quiet snow (`.pg-ground` in
   `src/app/pages.css`): soft large forms, no grain, no band behind a
   heading.
 
 Change log: 2026-11-18 first version (orchestrator).
+2026-12-02: the Recognition ledger's own lee.
