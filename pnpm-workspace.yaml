@@ -1,3 +1,4 @@
 overrides:
   baseline-browser-mapping@<2.11.0: ^2.11.31
   cross-spawn: 7.1.2
+  minimatch: ^11.0.10
