@@ -84,7 +84,7 @@ export function Ways({ current }: { current: Project }) {
       <ul className="outs" aria-label="Links">
         {current.links.map((l) => (
           <li key={l.href}>
-            <a className="out" href={l.href} target="_blank" rel="noopener noreferrer">
+            <a className="out" href={l.href} target="_blank" rel="noopener noreferrer" data-track="project" data-track-id={current.slug}>
               {l.label} <Arrow out />
             </a>
           </li>

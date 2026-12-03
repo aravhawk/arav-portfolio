@@ -7,6 +7,7 @@ import { Footer } from '@/components/ending/Ending';
 import { SceneBand } from '@/components/SceneBand';
 import { BandStill } from '@/components/work/still-pictures';
 import { haptic } from '@/lib/haptics';
+import { reportError } from '@/lib/posthog';
 import './home.css';
 import './pages.css';
 
@@ -14,6 +15,8 @@ import './pages.css';
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     haptic('error');
+    // (An error a boundary catches never reaches the window, so the SDK's own capture does not see it.)
+    reportError(error, { boundary: 'app', digest: error.digest });
   }, [error]);
   return (
     <div className="pg-ground">

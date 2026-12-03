@@ -9,6 +9,7 @@ import { Slab } from '@/components/Slab';
 import { Callout } from '@/components/flight/Callout';
 import { Film } from '@/components/flight/Film';
 import { ProfileSwitch } from '@/components/home/ProfileSwitch';
+import { StationAnalytics } from '@/components/home/StationAnalytics';
 import { FlightStage } from '@/components/FlightStage';
 import { LiveNumber } from '@/components/LiveNumber';
 import { CC_SWITCH_SINCE, PROJECTS, type Project, type ProjectMedia } from '@/content/projects';
@@ -230,7 +231,7 @@ export default async function Home() {
         <div className="fl-pin">
           {/* The block of ice carries the product's own site: it is named where it stands. */}
           <div className="fl-calls">
-            <Callout at={[SLAB.x, SLAB.y, SLAB.lift + SLAB.h]} href={p.links[0].href} from={view.calls.from} to={view.calls.to} lift={46}>
+            <Callout at={[SLAB.x, SLAB.y, SLAB.lift + SLAB.h]} href={p.links[0].href} project={p.slug} from={view.calls.from} to={view.calls.to} lift={46}>
               {p.links[0].label}
             </Callout>
           </div>
@@ -439,7 +440,7 @@ export default async function Home() {
       <section className="fl-sec fl-view fl-vault" data-fl style={len(section.length)} aria-label="envfetch">
         <div className="fl-pin">
           <div className="fl-calls">
-            <Callout at={[VAULT.x, VAULT.y, VAULT.h]} href={p.links[0].href} from={vault.calls.from} to={vault.calls.to} lift={40}>
+            <Callout at={[VAULT.x, VAULT.y, VAULT.h]} href={p.links[0].href} project={p.slug} from={vault.calls.from} to={vault.calls.to} lift={40}>
               ~/.envfetch/vault.enc
             </Callout>
           </div>
@@ -476,7 +477,7 @@ export default async function Home() {
         <div className="fl-pin">
           {/* The pane in the canyon's wall shows the project's own site: named where it stands. */}
           <div className="fl-calls">
-            <Callout at={[FACE.x, FACE.y, FACE.z + FACE.h]} href={p.links[0].href} from={canyon.calls.from} to={canyon.calls.to} lift={40}>
+            <Callout at={[FACE.x, FACE.y, FACE.z + FACE.h]} href={p.links[0].href} project={p.slug} from={canyon.calls.from} to={canyon.calls.to} lift={40}>
               {p.links[0].label}
             </Callout>
           </div>
@@ -569,6 +570,7 @@ export default async function Home() {
             </section>
           );
         })}
+        <StationAnalytics />
       </main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_LD) }} />
     </>

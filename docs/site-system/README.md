@@ -15,6 +15,7 @@ redesigning the whole.
 | [blog.md](blog.md) | The blog's pages, its rules, and the seam between its UI and where posts come from |
 | [sound.md](sound.md) | Sound on by default: what a reader gets, the control and its three states, how it starts in each browser, what it costs, the level it is held to |
 | [newsletter.md](newsletter.md) | The signup field, where it stands, its route and its table; that nothing is sent |
+| [analytics.md](analytics.md) | PostHog: where it starts, the first-party path, the site's own events, how a new link joins them |
 | [recipes.md](recipes.md) | Step by step: add, retire or restore a station, a home section, an inner page |
 | [consistency-checklist.md](consistency-checklist.md) | The whole-site pass every change must clear, and the critics' PASS criteria |
 | [pitfalls.md](pitfalls.md) | What has gone wrong before |
