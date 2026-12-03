@@ -1,0 +1,54 @@
+/**
+ * Client instrumentation (Next.js runs this before the app hydrates).
+ *
+ * PostHog starts here, and only where its project token was set at build time
+ * (see src/lib/posthog.ts). Without one this file does nothing: posthog-js is
+ * never fetched and nothing is sent.
+ *
+ * With one, the SDK is fetched as its own chunk once the page has loaded and
+ * the browser is idle, so it never competes with the first frame, the fonts or
+ * the scene. Pageviews (App Router navigations included), pageleave,
+ * autocapture, heatmaps, web vitals, exceptions and session replay come from
+ * the SDK; the site's own link events come from the listener below, and the
+ * home page's stations from StationAnalytics.
+ */
+import type { PostHogConfig } from 'posthog-js';
+import { classifyLinkClick, posthogConfig, setAnalyticsClient, trackClick } from '@/lib/posthog';
+
+const setup = posthogConfig();
+
+function onLinkClick(e: MouseEvent) {
+  // (auxclick: only the middle button opens a link.)
+  if (e.type === 'auxclick' && e.button !== 1) return;
+  const a = (e.target as Element | null)?.closest?.('a[href]');
+  if (!(a instanceof HTMLAnchorElement)) return;
+  const hit = classifyLinkClick({
+    href: a.href,
+    track: a.dataset.track,
+    trackId: a.dataset.trackId,
+    origin: location.origin,
+    path: location.pathname,
+  });
+  if (hit) trackClick(hit);
+}
+
+async function start(config: NonNullable<typeof setup>) {
+  const { default: posthog } = await import('posthog-js');
+  const options: Partial<PostHogConfig> = config.options;
+  posthog.init(config.token, options);
+  setAnalyticsClient(posthog);
+  // One listener for every link, in the capture phase: it sees the click even where a handler stops it.
+  document.addEventListener('click', onLinkClick, { capture: true, passive: true });
+  // (Also on auxclick: a middle click opens a link too.)
+  document.addEventListener('auxclick', onLinkClick, { capture: true, passive: true });
+}
+
+if (setup && typeof window !== 'undefined') {
+  const go = () => {
+    const run = () => void start(setup).catch(() => setAnalyticsClient(null));
+    if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 });
+    else setTimeout(run, 1);
+  };
+  if (document.readyState === 'complete') go();
+  else window.addEventListener('load', go, { once: true });
+}

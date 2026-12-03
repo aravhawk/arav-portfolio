@@ -11,7 +11,7 @@ export function RecognitionLines({ linkClass }: { m: SiteMetrics; countClass?: s
       <li>{RECOGNITION.devday}.</li>
       <li>
         Featured in{' '}
-        <a className={linkClass} href={RECOGNITION.press.href} target="_blank" rel="noopener noreferrer">
+        <a className={linkClass} href={RECOGNITION.press.href} target="_blank" rel="noopener noreferrer" data-track="recognition" data-track-id="press">
           {RECOGNITION.press.outlet}
         </a>
         , {RECOGNITION.press.when}.

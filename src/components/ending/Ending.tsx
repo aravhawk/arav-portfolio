@@ -36,7 +36,7 @@ export function Contact() {
     <ul className="ending-links">
       {WAYS.map((way) => (
         <li key={way.label}>
-          <a className="end-link" href={way.href} target="_blank" rel="noopener noreferrer" onClick={() => haptic('medium')}>
+          <a className="end-link" href={way.href} target="_blank" rel="noopener noreferrer" onClick={() => haptic('medium')} data-track="social" data-track-id={way.label.toLowerCase()}>
             {way.label} <Arrow out />
           </a>
         </li>

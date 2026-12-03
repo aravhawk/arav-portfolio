@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { posthogRewrites } from './src/lib/posthog';
 import { REDIRECT_HOSTS, SITE_URL } from './src/lib/site';
 
 /* arav.pro is the canonical host. These are a backup for the registrar
@@ -12,6 +13,8 @@ const nextConfig: NextConfig = {
   /* Pictures are served as AVIF where the browser takes it, WebP otherwise. The scenes' stills ask for the higher
      quality (still-pictures.tsx): at the default their snow and ice lose their grain. */
   images: { formats: ['image/avif', 'image/webp'], qualities: [75, 90] },
+  /* PostHog's API ends some paths in a slash; a redirect would break them. */
+  skipTrailingSlashRedirect: true,
   async redirects() {
     return [
       ...REDIRECT_HOSTS.map((host) => ({
@@ -23,6 +26,11 @@ const nextConfig: NextConfig = {
       // The flight was built at this address before it became the home page.
       { source: '/flight', destination: '/', permanent: true },
     ];
+  },
+  /* PostHog, first party: the SDK talks to /rime on this host and these pass it on to PostHog's US hosts
+     (src/lib/posthog.ts), so blockers that list PostHog's own hosts or the usual /ingest paths do not drop it. */
+  async rewrites() {
+    return posthogRewrites();
   },
 };
 

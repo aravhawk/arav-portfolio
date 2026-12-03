@@ -2,3 +2,6 @@ overrides:
   baseline-browser-mapping@<2.11.0: ^2.11.31
   cross-spawn: 7.1.2
   minimatch@^10: ^11.0.10
+# posthog-js pulls in core-js, whose install script only prints a message: it is not run.
+allowBuilds:
+  core-js: false

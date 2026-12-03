@@ -13,6 +13,7 @@ export function Callout({
   lift = 56,
   side = 1,
   wide,
+  project,
   children,
 }: {
   /** the point in the world: x, y, z */
@@ -29,10 +30,12 @@ export function Callout({
   wide?: { at: [number, number, number]; lift: number };
   /** 1: the label runs to the right of its point, -1: to the left */
   side?: 1 | -1;
+  /** the project the link belongs to (its slug), for the site's analytics (src/lib/posthog.ts) */
+  project?: string;
   children: React.ReactNode;
 }) {
   const text = href ? (
-    <a className="fl-call-label mono" href={href} target="_blank" rel="noopener noreferrer" aria-label={label}>
+    <a className="fl-call-label mono" href={href} target="_blank" rel="noopener noreferrer" aria-label={label} data-track={project ? 'project' : undefined} data-track-id={project}>
       {children}
     </a>
   ) : (
