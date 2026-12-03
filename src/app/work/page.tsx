@@ -81,7 +81,7 @@ export default async function Work() {
           Recognition
         </h2>
         <ul className="recog">
-          <RecognitionLines linkClass="recog-link" />
+          <RecognitionLines m={m} countClass="metric" linkClass="recog-link" />
         </ul>
         <p className="small footnote">
           Live numbers on this site are read from{' '}

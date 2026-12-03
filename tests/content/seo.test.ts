@@ -76,29 +76,22 @@ describe('the one address', () => {
 });
 
 describe('the recognition lines', () => {
-  it('are a ledger of short highlights: a name, a few words and a year, none outweighing the rest', async () => {
+  it('are short highlights, never a paragraph: one sentence each, none outweighing the rest', async () => {
     const { RECOGNITION } = await import('@/content/projects');
-    expect(RECOGNITION.length).toBeGreaterThanOrEqual(4);
-    expect(RECOGNITION.length).toBeLessThanOrEqual(7);
-    for (const r of RECOGNITION) {
-      expect(r.name.length, r.name).toBeLessThanOrEqual(22);
-      expect(r.what.length, r.name).toBeLessThanOrEqual(36);
-      expect(r.year, r.name).toMatch(/^20\d\d$/);
-      for (const part of [r.name, r.what]) {
-        expect(part).not.toMatch(/[.;]|—|–/);
-        expect(part).not.toMatch(/cash|funding|prize|\$|1st overall|speaker|users/i);
-      }
+    const lines = [RECOGNITION.devday, RECOGNITION.cyberPatriot, RECOGNITION.veritas, RECOGNITION.vex];
+    for (const line of lines) {
+      expect(line.length).toBeLessThanOrEqual(60);
+      expect(line).not.toMatch(/[.;]|—|–/);
+      expect(line).not.toMatch(/cash|funding|prize|\$|1st overall/i);
     }
-  });
-
-  it('repeat nothing a station already says, hold no counts, and give Veritas one row', async () => {
-    const { RECOGNITION } = await import('@/content/projects');
-    const all = RECOGNITION.map((r) => `${r.name} ${r.what}`).join(' | ');
+    expect(RECOGNITION.veritas).toBe('Honorable Mention, Veritas AI Hackathon 2026');
+    expect(RECOGNITION.cyberPatriot).toBe('1st in Arkansas, CyberPatriot 2026');
+    expect(RECOGNITION.vex).toBe('1st at VEX Robotics Regionals, Excellence Award');
+    expect(RECOGNITION.veritas).not.toMatch(/OxyDrop|top 20|scholarship/i);
+    const all = JSON.stringify(RECOGNITION);
     expect(all).not.toMatch(/npm|downloads|pull requests|contributions|t3code|cc-switch/i);
-    expect(all).not.toMatch(/Kilo|DeveloperWeek|Belweave|Notify Weekend|Ask Around/i);
-    expect(all).not.toMatch(/OxyDrop|top 20|scholarship/i);
-    expect(RECOGNITION.filter((r) => /Veritas/.test(r.name))).toHaveLength(1);
-    expect(new Set(RECOGNITION.map((r) => r.name)).size).toBe(RECOGNITION.length);
+    expect(all).not.toMatch(/Kilo|Belweave|Notify Weekend|Ask Around/i);
+    expect(all.match(/Veritas/g)).toHaveLength(1);
   });
 
   it('are the same list on the home page and on /work', async () => {

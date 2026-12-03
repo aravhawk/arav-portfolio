@@ -1,30 +1,24 @@
 import { RECOGNITION } from '@/content/projects';
+import type { SiteMetrics } from '@/lib/metrics';
 
 /**
- * What he is recognised for, as the `<li>`s of a list: a ledger, one row to an honour, the same on the home page and
- * on /work. A row is three short parts: who gave it (the display face), what it was (mono) and the year. The commas
- * are for anything that reads the row as text; they are not drawn.
+ * What he is recognised for, as the `<li>`s of a list: one short line each, the same on the home page and on /work.
+ * There are no counts here (the stations count); the props the two pages pass are kept as they were.
  */
-export function RecognitionLines({ linkClass }: { linkClass?: string }) {
+export function RecognitionLines({ linkClass }: { m: SiteMetrics; countClass?: string; linkClass?: string }) {
   return (
     <>
-      {RECOGNITION.map((r) => (
-        <li key={r.name}>
-          <span className="rl-name">
-            {r.href ? (
-              <a className={linkClass} href={r.href} target="_blank" rel="noopener noreferrer">
-                {r.name}
-              </a>
-            ) : (
-              r.name
-            )}
-          </span>
-          <span className="sr-only">, </span>
-          <span className="rl-what">{r.what}</span>
-          <span className="sr-only">, </span>
-          <span className="rl-year">{r.year}</span>
-        </li>
-      ))}
+      <li>{RECOGNITION.devday}.</li>
+      <li>
+        Featured in{' '}
+        <a className={linkClass} href={RECOGNITION.press.href} target="_blank" rel="noopener noreferrer">
+          {RECOGNITION.press.outlet}
+        </a>
+        , {RECOGNITION.press.when}.
+      </li>
+      <li>{RECOGNITION.cyberPatriot}.</li>
+      <li>{RECOGNITION.veritas}.</li>
+      <li>{RECOGNITION.vex}.</li>
     </>
   );
 }
