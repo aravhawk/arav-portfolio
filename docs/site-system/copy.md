@@ -91,10 +91,9 @@ Recognition is short lines, never cards and never a paragraph
 running to a second clause. In order: "Selected for OpenAI DevDay
 2026" (about him, never under Infiniview); featured in Business
 Insider, May 2026 (linked to the story; without his age, city or
-grade); "1st in Arkansas, CyberPatriot 2026"; "Honorable Mention,
-Veritas AI Hackathon 2026" (one line: no rank, entry count,
-scholarship or project name); "1st at VEX Robotics Regionals,
-Excellence Award". Five lines, no more. Not here, because a station already says it: the
+grade); "Honorable Mention, Veritas AI Hackathon 2026" (one line:
+no rank, entry count, scholarship or project name); "1st at VEX
+Robotics Regionals, Excellence Award". Four lines, no more. Not here, because a station already says it: the
 Kilo prize, the Notify Weekend 01 win, npm downloads, merged pull
 requests. Not here at all: contribution counts. Infiniflop Labs is
 said just above it on the home page.
@@ -113,6 +112,8 @@ pages' designed pieces say), `src/components/flight/` (the home
 page's own sentences), `src/lib/subscribe/messages.ts` (what the
 newsletter's field says). The post in `content/posts/` is the owner's
 own writing and is not edited.
+
+Change log: 2026-12-02: recognition down to four lines; the CyberPatriot line is out.
 
 Change log: 2026-12-02: recognition items updated inside the original line layout; the counts, the Notify Weekend 01 line and the contributions line are out; CyberPatriot and VEX are in.
 

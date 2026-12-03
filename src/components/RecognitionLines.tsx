@@ -16,7 +16,6 @@ export function RecognitionLines({ linkClass }: { m: SiteMetrics; countClass?: s
         </a>
         , {RECOGNITION.press.when}.
       </li>
-      <li>{RECOGNITION.cyberPatriot}.</li>
       <li>{RECOGNITION.veritas}.</li>
       <li>{RECOGNITION.vex}.</li>
     </>
