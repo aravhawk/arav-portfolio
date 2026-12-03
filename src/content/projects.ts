@@ -523,7 +523,6 @@ export const RECOGNITION = {
     when: 'May 2026',
     href: 'https://www.businessinsider.com/coders-keep-laptops-open-in-public-ai-agent-2026-5',
   },
-  cyberPatriot: '1st in Arkansas, CyberPatriot 2026',
   /** One line: no rank, entry count, scholarship or project name. */
   veritas: 'Honorable Mention, Veritas AI Hackathon 2026',
   vex: '1st at VEX Robotics Regionals, Excellence Award',

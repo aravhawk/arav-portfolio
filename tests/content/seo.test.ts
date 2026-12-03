@@ -78,19 +78,18 @@ describe('the one address', () => {
 describe('the recognition lines', () => {
   it('are short highlights, never a paragraph: one sentence each, none outweighing the rest', async () => {
     const { RECOGNITION } = await import('@/content/projects');
-    const lines = [RECOGNITION.devday, RECOGNITION.cyberPatriot, RECOGNITION.veritas, RECOGNITION.vex];
+    const lines = [RECOGNITION.devday, RECOGNITION.veritas, RECOGNITION.vex];
     for (const line of lines) {
       expect(line.length).toBeLessThanOrEqual(60);
       expect(line).not.toMatch(/[.;]|—|–/);
       expect(line).not.toMatch(/cash|funding|prize|\$|1st overall/i);
     }
     expect(RECOGNITION.veritas).toBe('Honorable Mention, Veritas AI Hackathon 2026');
-    expect(RECOGNITION.cyberPatriot).toBe('1st in Arkansas, CyberPatriot 2026');
     expect(RECOGNITION.vex).toBe('1st at VEX Robotics Regionals, Excellence Award');
     expect(RECOGNITION.veritas).not.toMatch(/OxyDrop|top 20|scholarship/i);
     const all = JSON.stringify(RECOGNITION);
     expect(all).not.toMatch(/npm|downloads|pull requests|contributions|t3code|cc-switch/i);
-    expect(all).not.toMatch(/Kilo|Belweave|Notify Weekend|Ask Around/i);
+    expect(all).not.toMatch(/Kilo|Belweave|Notify Weekend|Ask Around|CyberPatriot/i);
     expect(all.match(/Veritas/g)).toHaveLength(1);
   });
 
