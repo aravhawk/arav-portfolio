@@ -1,80 +1,80 @@
 {
   "schemaVersion": 1,
-  "retrievedAt": "2026-11-30T23:56:18.372Z",
+  "retrievedAt": "2026-12-08T00:21:23.867Z",
   "ollama": {
-    "retrievedAt": "2026-11-30T23:56:18.000Z",
+    "retrievedAt": "2026-12-08T00:21:23.867Z",
     "source": "https://ollama.com/aravhawk",
     "endpoints": [
       "https://ollama.com/aravhawk",
       "https://ollama.com/aravhawk/<model>"
     ],
-    "total": 18407,
+    "total": 18446,
     "models": [
       {
         "name": "qwen3.5-opus-4.6",
-        "pulls": 9521,
+        "pulls": 9544,
         "url": "https://ollama.com/aravhawk/qwen3.5-opus-4.6",
         "uploadedAt": "2026-04-01T03:58:00.000Z"
       },
       {
         "name": "llama4",
-        "pulls": 7375,
+        "pulls": 7377,
         "url": "https://ollama.com/aravhawk/llama4",
         "uploadedAt": "2025-04-11T02:23:00.000Z"
       },
       {
         "name": "gemma4",
-        "pulls": 1309,
+        "pulls": 1322,
         "url": "https://ollama.com/aravhawk/gemma4",
         "uploadedAt": "2026-04-14T04:54:00.000Z"
       },
       {
         "name": "qwen3.6",
-        "pulls": 202,
+        "pulls": 203,
         "url": "https://ollama.com/aravhawk/qwen3.6",
         "uploadedAt": "2026-04-25T01:34:00.000Z"
       }
     ]
   },
   "npm": {
-    "retrievedAt": "2026-11-30T23:56:18.000Z",
+    "retrievedAt": "2026-12-08T00:21:23.867Z",
     "source": "https://www.npmjs.com/package/@aravhawk/cc-switch",
     "endpoints": [
       "https://api.npmjs.org/downloads/range/<start>:<end>/<package>",
       "https://api.npmjs.org/downloads/point/last-month/<package>"
     ],
-    "allTime": 10290,
-    "lastMonth": 809,
+    "allTime": 10781,
+    "lastMonth": 1077,
     "packages": [
       {
         "name": "@aravhawk/cc-switch",
         "firstPublished": "2026-02-01",
-        "allTime": 10290,
-        "lastMonth": 809,
+        "allTime": 10781,
+        "lastMonth": 1077,
         "url": "https://www.npmjs.com/package/@aravhawk/cc-switch"
       }
     ]
   },
   "contributions": {
-    "retrievedAt": "2026-11-30T23:56:18.000Z",
+    "retrievedAt": "2026-12-08T00:21:23.867Z",
     "source": "https://github.com/aravhawk",
     "endpoints": [
       "https://github.com/users/aravhawk/contributions?from=<YYYY>-01-01&to=<YYYY>-12-31",
       "https://github.com/users/aravhawk/contributions"
     ],
-    "lifetime": 5928,
+    "lifetime": 6436,
     "byYear": {
       "2021": 11,
       "2022": 16,
       "2023": 2,
       "2024": 162,
       "2025": 186,
-      "2026": 5551
+      "2026": 6059
     },
-    "last12Months": 5559
+    "last12Months": 6062
   },
   "mergedPrs": {
-    "retrievedAt": "2026-11-30T23:56:18.372Z",
+    "retrievedAt": "2026-12-08T00:21:23.867Z",
     "source": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk+-user%3Aaravhawk+-user%3Ainfiniflop+-user%3A2ALabz+-user%3Anextup-inspired+-user%3Anavkarcaterers+-repo%3AAvinashDevineni%2FThrasherAndChambersWebsite+-repo%3AKanishksasi%2FInvesto&type=pullrequests",
     "totalSource": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk&type=pullrequests",
     "endpoints": [
@@ -92,9 +92,65 @@
       "Kanishksasi/Investo"
     ],
     "requireMergedByOther": false,
-    "upstream": 16,
-    "total": 271,
+    "upstream": 24,
+    "total": 280,
     "ledger": [
+      {
+        "repo": "AJDSBS/tonyStark",
+        "number": 14,
+        "title": "Automate live-test sections on macOS",
+        "mergedAt": "2026-12-03T06:23:43Z",
+        "url": "https://github.com/AJDSBS/tonyStark/pull/14"
+      },
+      {
+        "repo": "AJDSBS/tonyStark",
+        "number": 11,
+        "title": "Pin macOS CI to Xcode 27.2",
+        "mergedAt": "2026-12-03T05:56:16Z",
+        "url": "https://github.com/AJDSBS/tonyStark/pull/11"
+      },
+      {
+        "repo": "AJDSBS/tonyStark",
+        "number": 13,
+        "title": "Add a 30-minute live test smoke mode",
+        "mergedAt": "2026-12-03T05:43:24Z",
+        "url": "https://github.com/AJDSBS/tonyStark/pull/13"
+      },
+      {
+        "repo": "AJDSBS/tonyStark",
+        "number": 12,
+        "title": "Document owner-voice FRR experiments and add real-voice recording kit",
+        "mergedAt": "2026-12-03T05:23:54Z",
+        "url": "https://github.com/AJDSBS/tonyStark/pull/12"
+      },
+      {
+        "repo": "pingdotgg/t3code",
+        "number": 46472,
+        "title": "fix(server): stalled preview viewers no longer wedge snapshots",
+        "mergedAt": "2026-12-01T04:42:40Z",
+        "url": "https://github.com/pingdotgg/t3code/pull/46472"
+      },
+      {
+        "repo": "AJDSBS/tonyStark",
+        "number": 10,
+        "title": "Live test: pause, resume and merge sittings without losing accuracy",
+        "mergedAt": "2026-11-28T07:47:32Z",
+        "url": "https://github.com/AJDSBS/tonyStark/pull/10"
+      },
+      {
+        "repo": "AJDSBS/tonyStark",
+        "number": 1,
+        "title": "Phase 0: remove Merlin, modular Swift architecture, timing overlay and landmark replay",
+        "mergedAt": "2026-11-26T23:42:54Z",
+        "url": "https://github.com/AJDSBS/tonyStark/pull/1"
+      },
+      {
+        "repo": "AJDSBS/tonyStark",
+        "number": 9,
+        "title": "Phase 7: wire onboarding, screen calibration, ray pointing, confirm gesture, help and plugins into the app",
+        "mergedAt": "2026-11-26T23:42:52Z",
+        "url": "https://github.com/AJDSBS/tonyStark/pull/9"
+      },
       {
         "repo": "pingdotgg/t3code",
         "number": 39817,
