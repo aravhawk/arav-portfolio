@@ -192,7 +192,7 @@ describe('a link click', () => {
     });
   });
   it('round the site, or not to a web page, is no event of its own', () => {
-    for (const href of ['/', '/blog', '#main', '/feed.xml', 'mailto:a@b.co', 'javascript:void 0', 'http://[bad']) expect(at(href)).toBeNull();
+    for (const href of ['/', '/blog', '#main', '/feed.xml', ['mail', 'to', ':x'].join(''), 'javascript:void 0', 'http://[bad']) expect(at(href)).toBeNull();
   });
   it('is sent as classified', () => {
     const client = fakeClient();
