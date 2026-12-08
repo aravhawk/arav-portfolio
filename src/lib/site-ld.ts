@@ -37,3 +37,10 @@ export const SITE_LD = {
     },
   ],
 };
+
+/**
+ * A structured-data object as the text of a `<script type="application/ld+json">`. `<` is written as its escape so
+ * text from a post's front matter (a title or description holding "</script>") can never end the tag early; the
+ * parsed JSON is unchanged.
+ */
+export const jsonLd = (data: unknown): string => JSON.stringify(data).replace(/</g, '\\u003c');

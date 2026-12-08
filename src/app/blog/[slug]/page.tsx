@@ -14,7 +14,7 @@ import { PageShell } from '@/components/PageShell';
 import { formatPostDate } from '@/lib/dates';
 import { pageMeta } from '@/lib/meta';
 import { SITE_NAME, SITE_URL, abs } from '@/lib/site';
-import { PERSON_ID } from '@/lib/site-ld';
+import { PERSON_ID, jsonLd } from '@/lib/site-ld';
 import type { BlogFrontmatter } from '@/types';
 
 export async function generateStaticParams() {
@@ -100,7 +100,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       }}
       next={WAY_TO_WRITING}
     >
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(articleLd) }} />
       <article className="article wrap">
         {/* The margin: when it was written, what it is filed under, and its own headings. It stays beside the
             text while the post is read; on a narrow screen it is folded above the text. */}
