@@ -1,7 +1,10 @@
 overrides:
   baseline-browser-mapping@<2.11.0: ^2.11.31
   cross-spawn: 7.1.2
-  minimatch@^10: ^11.0.10
+  minimatch@^10: ^11.0.11
 # posthog-js pulls in core-js, whose install script only prints a message: it is not run.
 allowBuilds:
   core-js: false
+# unrs-resolver's install script only checks that its native binding (an optional
+# dependency pnpm already installs) is present: it is not run.
+  unrs-resolver: false
