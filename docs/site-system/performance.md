@@ -1,8 +1,9 @@
 # Performance
 
-Status: **as built** (R2, 2026-11-22). The numbers under "where it
-stands" are measured on an Apple M4 (10 GPU cores, a 60 Hz display)
-and dated; what only the owner's machine can settle is said there.
+The budgets apply to the current build. The dated R2 and L1
+measurements below describe their respective builds. See
+[the current flight measurements](flight-measurements.md) for the
+comparison with the pnpm branch and reproduction steps.
 
 ## The budget
 
@@ -33,9 +34,10 @@ M4 at a 3456 by 2234 output (one drained frame: see "how to measure"):
 - **The pace** (`src/water/pace.ts`). What a full frame costs at every
   quarter screen is a measured map (`src/water/cost-map.json`, ms per
   megapixel on the M4). How fast this device is against the M4 is
-  measured once behind the still (`calibrate`: the scene three times,
-  the GPU waited for). From those the page works out, each frame, the
-  resolution on the move and how often the scene is drawn at rest. It
+  measured behind the still. `calibrate` times a short burst, then
+  checks again near the threshold for drawing every other frame.
+  Together these measurements determine the resolution in motion
+  and how often the scene is drawn at rest. The page
   does not ask a GPU timer while it runs (see `pitfalls.md`). Only
   missed frames on the move correct the measured speed.
 - **A slower device** is given, in order: a lower resolution on the
@@ -44,11 +46,30 @@ M4 at a 3456 by 2234 output (one drained frame: see "how to measure"):
   rest (floor 0.8, a phone 0.6): a soft resting picture is the last
   thing given up. The leaner shading saves little (0 to 2 percent the first
   step, 7 the second), so in practice that tier is resolution.
-- **Programs.** A variant of the pass costs the driver 0.15 to 1.6 s at
-  its first draw on a first visit. The page builds, behind the still,
-  the variants for the frame it opens on and three broad ones that can
-  draw any piece of any frame (`coverFlight`); every other is built
-  only while the reader has left the page alone for 450 ms.
+- **Programs.** The cost map uses the same five programs as a live
+  flight. Their first draws happen behind the still. No extra program
+  is needed when the camera settles. A theme change can link the other
+  set during travel. The first draw of each cold program waits for the
+  camera to settle and the preceding draw to finish. Keep the current
+  lighting until the route is ready. If the driver rejects a specialised
+  program, retry its full set of subjects with a uniform for the light.
+  A failed retry leaves the previous complete scene and its ink together.
+  A failed initial load releases the plain page. `tests/water/cover.test.ts`
+  verifies that `coverFlight` covers every tile, including at the
+  extremes of pointer movement.
+- **Water.** A wave update runs once per simulation substep. One
+  further pass computes the slope and current for the frame. The
+  current is the curl of a stream function carried in the wave texture.
+  This removes the separate velocity textures and iterative pressure
+  solve. Outside the moving field, analytic waves and world-space
+  rings still change the surface normal and reflection.
+  Keep the contact capacity in `interaction.ts` aligned with the
+  shader through the shared `WAKE` constant.
+- **Lake.** `tileBounds` reuses the projected plate and reflection
+  boxes inside the single lake program. It clips only the letter rays.
+  The swept ice, melt, shadows and water still run across the sheet.
+  A foot can be omitted only if it can change neither the distance to
+  the nearest plate nor the amount of open water.
 
 ## What a new section may cost
 
@@ -59,7 +80,8 @@ from small baked or tiling textures to procedural noise in the pixel;
 cost no more per frame than the median of the existing stations; and
 say what it adds to the wait behind the still (a subject adds 0.1 to
 0.4 s to the first draw of each broad variant that carries it:
-`tests/water/cover.test.ts` holds the broad variants to four).
+`tests/water/cover.test.ts` holds the route to four programs with
+subjects, plus the ground, water and sky program).
 
 After any change to what a frame costs, or to the flight's length,
 **measure the cost map again** (`flight-frame-cost.mts --map`):
@@ -82,6 +104,16 @@ this file): count the gzipped bytes before and after.
 All against a production build (`pnpm build && pnpm exec next start -p
 <port>`), alone on the GPU, with Playwright on `NODE_PATH`.
 
+- `scripts/flight-benchmark.mts <url> <out>` records loading, input,
+  frame intervals, calls, long tasks and texture allocations. Use
+  `--network` to include worker imports in the script transfer total,
+  `--profile mobile --cellular` for the throttled phone and `--native`
+  for separate full-resolution GPU timings. See the
+  [measurements](flight-measurements.md) for the pinned lab tools.
+- `scripts/flight-interaction.mts <url>` checks real clicks and taps
+  against both local and offshore water in both themes. It also checks
+  reduced motion, hidden canvases, a lost context and failure to compile
+  a required program.
 - `scripts/flight-frame-cost.mts <url> <out>`: one drained frame at
   every quarter screen, both themes, 3456 by 2234 and 780 by 1688, with
   full shading at the screen's resolution. `--map
@@ -314,14 +346,12 @@ head, `FeatStill` in the index, `nextPic` for the way on. Rules:
   it. `tests/content/stills.test.ts` fails when a still's file and the
   size its picture reserves disagree.
 
-Where it stands on the phone preset: Lighthouse's simulation counts
-every request that finished before an image largest paint, scripts
-that had begun to run included. On a local server that is the
-framework's scripts (about 160 kB) and the fonts (140 kB) as well as
-the still, so a page whose largest paint is a picture simulates at
-about 3.5 to 4 s however small the picture is; a page whose largest
-paint is text (the home page, Ask Around) simulates at its first
-paint. See `.tools/out/k2/REPORT.md` of the K2 task for the numbers.
+The K2 measurements used Lighthouse's simulated mobile preset.
+An image as the largest paint finished at about 3.5 to 4 seconds.
+When text was the largest paint it appeared at the first paint on
+the home page and Ask Around. Ask Around now opens on a live view
+of the stream above the tarn. See the
+[flight measurements](flight-measurements.md) for current results.
 
 ## Inner pages: nothing but the page before its first frame (K3, 2026-11-20)
 

@@ -25,6 +25,14 @@ Each of these cost time on this build.
 - **A quick link does not mean the driver has the program.** One that
   linked in 70 ms still held the picture 0.4 s at its first draw. No
   program is built while the page moves, on a returning visit either.
+- **A stationary scene is still rendering.** Building a narrower
+  shader at rest stalled the ending for 250 ms on a cold driver.
+  Cover the route during startup and try both a continuous scroll
+  and several seconds just watching the sea.
+- **A GPU canvas readback can interrupt a scroll.** The pool table
+  occupied a whole frame when its red channel was extracted on the
+  page. Keep rasterisation and packing together in its worker. Reuse
+  the loaded font, and keep an ordinary canvas fallback.
 - **A second draw into the same target is culled.** To weigh a shader
   term, draw into a target of its own.
 - **A frame time read from a one-pixel read-back** is only right near
@@ -110,6 +118,10 @@ Each of these cost time on this build.
   first idle moment after the load, and on `/work` that was 6 ms before
   the picture's paint. It now waits a second more
   (`SoundToggle.tsx`); `scripts/sound-load.mts` fails if it is early.
+- **Two timer ticks can see the same frame.** Under GPU load a capture
+  could land between text blocks while the lighting behind both was
+  off. Wait for distinct engine frames with the scroll, camera and
+  lighting settled, as `scripts/flight-picture.mts` does.
 - **A test browser may count a wheel as the reader's act.** Chrome,
   Safari and Firefox do not let sound start on a scroll. The WebKit and
   Firefox builds Playwright drives do count the wheel it sends. Ask the
