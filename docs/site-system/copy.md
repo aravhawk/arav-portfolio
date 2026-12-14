@@ -48,7 +48,7 @@ Status: **as built** (K1, 2026-11-20).
   reach him are X, LinkedIn, GitHub and his resume (`CONTACT`), in that
   order; the feed is the row's quiet word. `tests/content/address.test.ts`
   fails if an address or a mail link comes back into the source;
-  `scripts/address-search.mjs <base>` searches a production build
+  `scripts/address-search.mts <base>` searches a production build
   (`.next/`, `public/`) and every served route, and must find nothing
   before a release. A post may link to pages, never to an address.
 

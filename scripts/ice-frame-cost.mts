@@ -1,6 +1,6 @@
 /**
  * Measure completed scene draws on the owner's M4, against a production build.
- * NODE_PATH=<playwright modules> node scripts/ice-frame-cost.mjs <base> [screens] [themes]
+ * NODE_PATH=<playwright modules> node scripts/ice-frame-cost.mts <base> [screens] [themes]
  * Each JSON line is one independently initialized browser's mean and raw groups.
  * Exit 1 if any three-session range exceeds 0.3 ms.
  */
@@ -28,7 +28,7 @@ function park(session) {
   session.parked = true;
 }
 
-for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]] as const) {
   process.once(signal, async () => {
     stopping = true;
     for (const session of sessions) resume(session);
@@ -40,7 +40,7 @@ for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
 async function open(theme) {
   const server = await chromium.launchServer({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
   const pid = server.process().pid;
-  const session = { server, pid, parked: false };
+  const session: {server: typeof server; pid: number; parked: boolean; page?: unknown} = { server, pid, parked: false };
   sessions.push(session);
   if (Number(execFileSync('ps', ['-o', 'pgid=', '-p', String(pid)])) !== pid) {
     throw Error('Chromium needs its own process group for isolated measurements.');

@@ -1,7 +1,7 @@
 /**
  * A scripted scene, rendered to samples through the same graph, the same
  * conductor and the same mapping the page uses. The checks call this
- * (scripts/audio-check.mjs); the page never loads it.
+ * (scripts/audio-check.mts); the page never loads it.
  *
  * A scene is a script of what the visitor does: where the scroll is over
  * time, where the pointer goes, what is pressed, when the theme turns.

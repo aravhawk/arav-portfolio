@@ -51,7 +51,7 @@ jobs:
         id: refresh
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/refresh-metrics.mjs
+        run: node scripts/refresh-metrics.mts
 
       - name: Commit the snapshot if it changed
         run: |

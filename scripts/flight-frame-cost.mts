@@ -2,7 +2,7 @@
 /**
  * What a frame of the flight costs the GPU, by scroll position.
  *
- *   NODE_PATH=<playwright modules> node scripts/flight-frame-cost.mjs <url> <output directory>
+ *   NODE_PATH=<playwright modules> node scripts/flight-frame-cost.mts <url> <output directory>
  *     [--governed] [--stops light:1.5,dark:28] [--repeat 7] [--step 0.25] [--size wide,tall] [--theme light,dark]
  *     [--base 8.33] [--speed 0.5] [--lean 0] [--map src/water/cost-map.json]
  *

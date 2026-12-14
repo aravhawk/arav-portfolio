@@ -531,7 +531,7 @@ export const RECOGNITION = {
 /**
  * The ways to reach him: X, LinkedIn and GitHub, and his resume. There is no email address on this site, in any form
  * (his decision, 21 November 2026: an address in a page is harvested). `tests/content/address.test.ts` and
- * `scripts/address-search.mjs` fail if one comes back.
+ * `scripts/address-search.mts` fail if one comes back.
  */
 export const CONTACT = {
   x: 'https://x.com/aravhawk',

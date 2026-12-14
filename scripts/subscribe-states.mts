@@ -1,6 +1,6 @@
 // The newsletter's field in every state, photographed and measured.
 //
-//   NODE_PATH=<playwright modules> node scripts/subscribe-states.mjs <base> <outdir> [--noscript]
+//   NODE_PATH=<playwright modules> node scripts/subscribe-states.mts <base> <outdir> [--noscript]
 //
 // Against a production build. On the home page's ending and on /blog, at 1440 and at 390 wide (touch), in both
 // themes, it puts the field through idle, focused, sending, subscribed, already subscribed, looks wrong, too many
@@ -12,7 +12,7 @@
 // focus goes, and how long a press on the button takes to its next paint.
 //
 // --noscript: with scripts off it really posts the form (one made-up address at example.com) and photographs the
-// page the route sends it to. That one needs the site's database, or the stand-in (scripts/lib/neon-standin.mjs).
+// page the route sends it to. That one needs the site's database, or the stand-in (scripts/lib/neon-standin.mts).
 // It writes states.md beside the frames and exits 1 if a measure fails.
 
 import { createRequire } from 'node:module';
@@ -88,7 +88,7 @@ const places = (page) =>
 for (const route of ['/', '/blog']) {
   for (const width of [1440, 390]) {
     for (const theme of ['light', 'dark']) {
-      const touch = width < 700;
+      const touch = Number(width) < 700;
       const tag = `${route === '/' ? 'home' : 'blog'}-${width}-${theme}`;
       const ctx = await browser.newContext({ viewport: { width, height: touch ? 844 : 900 }, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch, colorScheme: theme });
       await ctx.addInitScript((t) => {
@@ -157,10 +157,10 @@ for (const route of ['/', '/blog']) {
       await press();
       await page.waitForTimeout(350);
       await frame(page, `${tag}-6-invalid.png`);
-      let s = await page.evaluate(() => ({ say: document.querySelector('.sub-say').textContent, invalid: document.querySelector('.sub-input').getAttribute('aria-invalid'), value: document.querySelector('.sub-input').value, focus: document.activeElement?.className }));
+      let s = await page.evaluate(() => ({ say: document.querySelector<HTMLInputElement>('.sub-say').textContent, invalid: document.querySelector<HTMLInputElement>('.sub-input').getAttribute('aria-invalid'), value: document.querySelector<HTMLInputElement>('.sub-input').value, focus: document.activeElement?.className }));
       check(s.say.includes('looks wrong') && s.invalid === 'true' && s.value === 'reader@example' && s.focus === 'sub-input', `a bad address: "${s.say}", aria-invalid ${s.invalid}, what was typed is kept ("${s.value}"), focus is in the field`);
       await page.locator('.sub-input').pressSequentially('.com');
-      s = await page.evaluate(() => document.querySelector('.sub-say').textContent);
+      s = await page.evaluate(() => document.querySelector<HTMLInputElement>('.sub-say').textContent);
       check(s === '', 'typing again takes the reason away');
 
       // Sending: the answer is held.
@@ -170,13 +170,13 @@ for (const route of ['/', '/blog']) {
       await press();
       await page.waitForTimeout(250);
       await frame(page, `${tag}-3-sending.png`);
-      s = await page.evaluate(() => ({ text: document.querySelector('.sub-go').textContent, dis: document.querySelector('.sub-go').getAttribute('aria-disabled'), busy: document.querySelector('form.sub').getAttribute('aria-busy'), ro: document.querySelector('.sub-input').readOnly }));
+      s = await page.evaluate(() => ({ text: document.querySelector<HTMLInputElement>('.sub-go').textContent, dis: document.querySelector<HTMLInputElement>('.sub-go').getAttribute('aria-disabled'), busy: document.querySelector('form.sub').getAttribute('aria-busy'), ro: document.querySelector<HTMLInputElement>('.sub-input').readOnly }));
       check(s.text === 'Subscribing…' && s.dis === 'true' && s.busy === 'true' && s.ro, `sending: the button says "${s.text}", aria-disabled ${s.dis}, the form aria-busy ${s.busy}, the field read-only ${s.ro}`);
       release();
       hold = null;
       await page.waitForTimeout(500);
       await frame(page, `${tag}-7-limited.png`);
-      s = await page.evaluate(() => ({ say: document.querySelector('.sub-say').textContent, value: document.querySelector('.sub-input').value, focus: document.activeElement?.className, lines: Math.round(document.querySelector('.sub-said').getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector('.sub-said')).lineHeight)), bottom: Math.round(innerHeight - document.querySelector('.sub-said').getBoundingClientRect().bottom) }));
+      s = await page.evaluate(() => ({ say: document.querySelector<HTMLInputElement>('.sub-say').textContent, value: document.querySelector<HTMLInputElement>('.sub-input').value, focus: document.activeElement?.className, lines: Math.round(document.querySelector<HTMLInputElement>('.sub-said').getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector<HTMLInputElement>('.sub-said')).lineHeight)), bottom: Math.round(innerHeight - document.querySelector<HTMLInputElement>('.sub-said').getBoundingClientRect().bottom) }));
       check(s.say.startsWith('Too many tries') && s.value === 'reader@example.com' && s.focus === 'sub-input', `too many tries: "${s.say}", the address is kept, focus is back in the field`);
       check(s.bottom >= 0, `the reason is ${s.lines} line(s) and ends ${s.bottom} px above the foot of the screen`);
 
@@ -184,7 +184,7 @@ for (const route of ['/', '/blog']) {
       await press();
       await page.waitForTimeout(500);
       await frame(page, `${tag}-8-failed.png`);
-      s = await page.evaluate(() => ({ say: document.querySelector('.sub-say').textContent, button: document.querySelector('.sub-go').textContent, value: document.querySelector('.sub-input').value }));
+      s = await page.evaluate(() => ({ say: document.querySelector<HTMLInputElement>('.sub-say').textContent, button: document.querySelector<HTMLInputElement>('.sub-go').textContent, value: document.querySelector<HTMLInputElement>('.sub-input').value }));
       check(s.say.startsWith('Something went wrong') && s.button === 'Try again' && s.value === 'reader@example.com', `something failed: "${s.say}", the button says "${s.button}", the address is kept`);
 
       // Nothing has moved through all of that.
@@ -195,7 +195,7 @@ for (const route of ['/', '/blog']) {
       await press();
       await page.waitForTimeout(500);
       await frame(page, `${tag}-4-subscribed.png`);
-      s = await page.evaluate(() => ({ done: document.querySelector('.sub-done')?.textContent, role: document.querySelector('.sub-done')?.getAttribute('role'), focus: document.activeElement?.className, field: !!document.querySelector('.sub-field') }));
+      s = await page.evaluate(() => ({ done: document.querySelector<HTMLInputElement>('.sub-done')?.textContent, role: document.querySelector<HTMLInputElement>('.sub-done')?.getAttribute('role'), focus: document.activeElement?.className, field: !!document.querySelector<HTMLInputElement>('.sub-field') }));
       check(s.done?.startsWith("You're subscribed") && s.role === 'status' && s.focus === 'sub-done' && !s.field, `subscribed: the field is replaced by "${s.done}" (role ${s.role}), which takes focus`);
       const end = await places(page);
       check(JSON.stringify(end) === JSON.stringify(rest), 'the confirmation stands in the field\'s place: nothing moved');
@@ -214,7 +214,7 @@ for (const route of ['/', '/blog']) {
       await page.keyboard.press('Enter');
       await page.waitForTimeout(500);
       await frame(page, `${tag}-5-already.png`);
-      s = await page.evaluate(() => ({ done: document.querySelector('.sub-done')?.textContent, instant: document.querySelector('form.sub').hasAttribute('data-instant'), t: getComputedStyle(document.querySelector('.sub-done')).transitionDuration, focus: document.activeElement?.className }));
+      s = await page.evaluate(() => ({ done: document.querySelector<HTMLInputElement>('.sub-done')?.textContent, instant: document.querySelector('form.sub').hasAttribute('data-instant'), t: getComputedStyle(document.querySelector<HTMLInputElement>('.sub-done')).transitionDuration, focus: document.activeElement?.className }));
       check(s.done?.startsWith("You're already subscribed") && s.instant && /^0s/.test(s.t) && s.focus === 'sub-done', `from the keys (type, Enter): "${s.done}", no transition (${s.t}), focus on the confirmation`);
       // The order of the keys: field, then button.
       await page.reload({ waitUntil: 'load' });
@@ -231,7 +231,7 @@ for (const route of ['/', '/blog']) {
 if (noscript) {
   lines.push('', '## Scripts off', '');
   for (const [route, width] of [['/blog', 1440], ['/', 390]]) {
-    const touch = width < 700;
+    const touch = Number(width) < 700;
     const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: touch ? 844 : 900 }, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch });
     const page = await ctx.newPage();
     const tag = `noscript-${route === '/' ? 'home' : 'blog'}-${width}`;

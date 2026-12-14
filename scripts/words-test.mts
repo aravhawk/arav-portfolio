@@ -26,7 +26,7 @@
  * Playwright is not a dependency of this repo. Point NODE_PATH at an install
  * that has it:
  *
- *   NODE_PATH=.tools/node_modules node scripts/words-test.mjs --base http://localhost:3140
+ *   NODE_PATH=.tools/node_modules node scripts/words-test.mts --base http://localhost:3140
  *
  * Options: --widths 1440,768,390  --themes light,dark  --count 80 (positions)
  *          --from 12 --to 15 (screens)  --settle 900 (ms)  --out report.json
@@ -84,7 +84,7 @@ function collect(minOpacity) {
       const set = parseFloat(cs.fontSize);
       const px = set;
       // A live number is one figure: its digits are one line. So is a caption.
-      const unit = el.closest('.fl-call-label, .fl-fig, .fl-count, .nav-mark, .nav-links') ?? el;
+      const unit = el.closest<HTMLElement>('.fl-call-label, .fl-fig, .fl-count, .nav-mark, .nav-links') ?? el;
       // A line that rises through a mask is only seen inside it: what the mask hides is not in the frame.
       const mask = el.closest('.fl-rise')?.getBoundingClientRect() ?? null;
       const key = unit.dataset.wt ?? (unit.dataset.wt = String(++id));
@@ -92,7 +92,7 @@ function collect(minOpacity) {
       if (cut && (cut.scrollWidth > cut.clientWidth + 1 || /…|\.\.\.$/.test(text))) faults.push({ kind: 'cut short', text });
       range.selectNodeContents(node);
       for (const whole of range.getClientRects()) {
-        const r = mask ? { left: Math.max(whole.left, mask.left), right: Math.min(whole.right, mask.right), top: Math.max(whole.top, mask.top), bottom: Math.min(whole.bottom, mask.bottom) } : whole;
+        const r: Partial<DOMRect> = mask ? { left: Math.max(whole.left, mask.left), right: Math.min(whole.right, mask.right), top: Math.max(whole.top, mask.top), bottom: Math.min(whole.bottom, mask.bottom) } : whole;
         r.width ??= r.right - r.left;
         r.height ??= r.bottom - r.top;
         if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= innerHeight) continue;
@@ -164,7 +164,7 @@ for (const width of widths) {
       isMobile: phone,
     });
     const page = await ctx.newPage();
-    const row = { width, theme, steps: 0, lines: 0, empty: 0, fails: [], navYs: [] };
+    const row = { width, theme, steps: 0, lines: 0, empty: 0, fails: [], navYs: [], bare: 0 };
     let error = '';
     try {
       await page.goto(base + '/', { waitUntil: 'load' });

@@ -2,7 +2,7 @@
 // keyboard and pressed; in both themes; at 1x and at 2x, enlarged so its pixels can be counted; then the whole group
 // it stands in, and a phone's.
 //
-//   NODE_PATH=<playwright modules> node scripts/sound-sheet.mjs <base> <outdir>
+//   NODE_PATH=<playwright modules> node scripts/sound-sheet.mts <base> <outdir>
 //
 // Writes sound-sheet.png and sound.json (the control's name and title in each state, its target, its mark's box,
 // what is in transition after a press with the pointer and after one from the keys, and what the M key does).
@@ -21,10 +21,10 @@ const base = (process.argv[2] || 'http://localhost:3184').replace(/\/$/, '');
 const out = process.argv[3] || '.tools/out/sound';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const facts = { states: {} };
+const facts: Record<string, unknown> = { states: {} };
 const STATES = ['waiting', 'playing', 'muted'];
 
-async function open(state, theme, dpr, extra = {}) {
+async function open(state, theme, dpr, extra: { hasTouch?: boolean; [key: string]: unknown } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 700 }, deviceScaleFactor: dpr, colorScheme: theme, ...extra });
   await context.addInitScript(
     ([t, s]) => {
@@ -52,7 +52,7 @@ const clipOf = async (page, sel = '.nav-sound', pad = 8) => {
   const b = await page.locator(sel).boundingBox();
   return { x: Math.round(b.x) - pad, y: Math.round(b.y) - 2, width: Math.round(b.width) + 2 * pad, height: Math.round(b.height) + 4 };
 };
-const snap = async (page, sel, pad) => (await page.screenshot({ clip: await clipOf(page, sel, pad) })).toString('base64');
+const snap = async (page, sel?: string, pad?: number) => (await page.screenshot({ clip: await clipOf(page, sel, pad) })).toString('base64');
 const away = { x: 10, y: 400 };
 
 const grid = [];
@@ -61,7 +61,7 @@ for (const dpr of [1, 2])
     for (const state of STATES) {
       const { context, page } = await open(state, theme, dpr);
       const control = page.locator('.nav-sound');
-      const row = { label: `${state}, ${theme}, ${dpr}x`, cells: [] };
+      const row: { label: string; cells: string[][]; group?: string } = { label: `${state}, ${theme}, ${dpr}x`, cells: [] };
       await page.mouse.move(away.x, away.y);
       await page.waitForTimeout(250);
       row.cells.push(['rest', await snap(page)]);
@@ -75,7 +75,7 @@ for (const dpr of [1, 2])
       await page.keyboard.press('Tab');
       await page.waitForTimeout(250);
       row.cells.push(['focus', await snap(page)]);
-      await page.evaluate(() => document.activeElement?.blur());
+      await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
       await control.hover();
       await page.mouse.down();
       await page.waitForTimeout(250);
@@ -115,7 +115,7 @@ for (const dpr of [1, 2])
       checked: document.querySelector('.nav-sound').getAttribute('aria-checked'),
       said: document.querySelector('.nav-sound-status').textContent,
       stored: localStorage.getItem('sound'),
-      inTransition: document.querySelector('.nav-sound').getAnimations({ subtree: true }).filter((a) => a.transitionProperty).map((a) => `${a.transitionProperty} ${a.effect.getTiming().duration} ms ${a.effect.getTiming().easing}`),
+      inTransition: document.querySelector('.nav-sound').getAnimations({ subtree: true }).filter((a) => (a as CSSTransition).transitionProperty).map((a) => `${(a as CSSTransition).transitionProperty} ${a.effect.getTiming().duration} ms ${a.effect.getTiming().easing}`),
     }));
   await control.click();
   facts.afterPointerPress = await state();
@@ -126,7 +126,7 @@ for (const dpr of [1, 2])
   await page.waitForTimeout(500);
   await page.keyboard.press('Space');
   facts.afterSpace = await state();
-  await page.evaluate(() => document.activeElement?.blur());
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await page.waitForTimeout(500);
   await page.keyboard.press('m');
   facts.afterM = await state();

@@ -1,6 +1,6 @@
 // The site carries no email address. This searches everything a build makes and everything a server gives for one.
 //
-//   node scripts/address-search.mjs [base] [--out file.md]
+//   node scripts/address-search.mts [base] [--out file.md]
 //
 // After `pnpm build` (from an empty `.next`, so no earlier build's cache is searched in its place) and with the
 // production server up at `base` (default http://localhost:3184). It reads:
@@ -52,10 +52,10 @@ const ANY = new RegExp(`[A-Za-z0-9._%+-]+${AT}(?:g(?:oogle)?mail|outlook|hotmail
 /** Server-only program text: never sent to a browser. */
 const serverOnly = (where) => /^\.next\/(server\/chunks\/|node_modules\/|cache\/|build\/|types\/|dev\/|diagnostics\/|trace)/.test(where) || /^\.next\/.*\.map$/.test(where) || /^\.next\/server\/[^/]+\.(js|json)$/.test(where);
 const hits = [];
-function search(where, buf) {
+function search(where: string, buf: Buffer) {
   const lower = Buffer.from(buf.toString('latin1').toLowerCase(), 'latin1');
   for (const n of NEEDLES) {
-    const hay = n.anyCase ? lower : buf;
+    const hay = 'anyCase' in n && n.anyCase ? lower : buf;
     const at = hay.indexOf(n.bytes);
     if (at >= 0) hits.push({ where, what: n.what, near: buf.subarray(Math.max(0, at - 30), at).toString('latin1').replace(/\s+/g, ' ') });
   }
@@ -78,7 +78,7 @@ const walk = (dir) => {
     }
   }
 };
-const count = {};
+const count: Record<string, number> = {};
 for (const dir of ['.next', 'public']) {
   const before = files;
   walk(join(root, dir));
@@ -87,7 +87,7 @@ for (const dir of ['.next', 'public']) {
 
 // ---- the served routes
 const seen = new Map();
-async function get(path, headers) {
+async function get(path: string, headers?: HeadersInit) {
   const key = path + (headers ? ' (as data)' : '');
   if (seen.has(key)) return seen.get(key);
   const res = await fetch(base + path, { headers, redirect: 'follow' });

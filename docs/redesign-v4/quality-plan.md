@@ -70,7 +70,7 @@ section more than 2 ms dearer than its neighbours; 120 Hz only where
 full shading holds it; no held frame on a first visit while moving
 (programs built in an opening of 5 s or less, shown on the rail);
 never lower resolution or blur; 64 MiB of textures, one context;
-phones at 60. Enforced by `scripts/perf-trace.mjs` (owner's profile,
+phones at 60. Enforced by `scripts/perf-trace.mts` (owner's profile,
 first-visit run, memory) as a gate at every integration.
 
 ## (d) Who does what, in order

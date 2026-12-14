@@ -38,7 +38,7 @@ src/lib/metrics/
     snapshot.mjs      shape check for the snapshot file
     format.mjs        formatAsOf, formatCount (also safe in client components)
 content/metrics.snapshot.json   committed last-known-good values
-scripts/refresh-metrics.mjs     rewrites the snapshot
+scripts/refresh-metrics.mts     rewrites the snapshot
 .github/workflows/refresh-metrics.yml   runs the script every Monday
 tests/metrics/                  unit tests and trimmed fixtures
 ```
@@ -156,9 +156,9 @@ deploy with every source down still shows real numbers.
 ### The refresh script
 
 ```
-pnpm metrics:refresh                         # same as: node scripts/refresh-metrics.mjs
-node scripts/refresh-metrics.mjs --dry-run   # print what would change, write nothing
-node scripts/refresh-metrics.mjs --force     # accept live values lower than the snapshot
+pnpm metrics:refresh                         # same as: node scripts/refresh-metrics.mts
+node scripts/refresh-metrics.mts --dry-run   # print what would change, write nothing
+node scripts/refresh-metrics.mts --force     # accept live values lower than the snapshot
 ```
 
 It needs no install: Node 24 runs it directly, including `config.ts`.
