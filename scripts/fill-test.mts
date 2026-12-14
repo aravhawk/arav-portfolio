@@ -30,7 +30,7 @@
  * Playwright is not a dependency of this repo. Point NODE_PATH at an install
  * that has it:
  *
- *   NODE_PATH=<tools>/node_modules node scripts/fill-test.mjs --base http://localhost:3154
+ *   NODE_PATH=<tools>/node_modules node scripts/fill-test.mts --base http://localhost:3154
  *
  * Options: --pages /work,...  --sizes 1440x900,1920x1080  --themes light,dark
  *          --min 0.3334  --step 0.5  --out report.json  --all (print every screen)

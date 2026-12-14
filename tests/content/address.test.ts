@@ -11,7 +11,7 @@ import { CONTACT } from '@/content/projects';
  * an address in a page is harvested, and X, LinkedIn and GitHub are enough).
  * Not as a link, not as text, not in structured data, the feed or a script.
  * These fail if one comes back into anything the site is built from.
- * `scripts/address-search.mjs` makes the same search of the built output and
+ * `scripts/address-search.mts` makes the same search of the built output and
  * of every served route.
  *
  * Nothing here spells an address or the mail scheme whole, so this file

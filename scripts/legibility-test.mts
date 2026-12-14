@@ -9,12 +9,12 @@
  * by walking text nodes), hides the words, photographs the picture behind
  * them, and fails any line whose contrast against the worst pixels behind
  * it is under WCAG AA (4.5 to 1, or 3 to 1 for large type). The measuring
- * itself is in scripts/lib/legibility.mjs, which the overlap test shares.
+ * itself is in scripts/lib/legibility.mts, which the overlap test shares.
  *
  * Playwright is not a dependency of this repo. Point NODE_PATH at an install
  * that has it:
  *
- *   NODE_PATH=.tools/node_modules node scripts/legibility-test.mjs --base http://localhost:3140
+ *   NODE_PATH=.tools/node_modules node scripts/legibility-test.mts --base http://localhost:3140
  *
  * Options: --browsers chromium,webkit,firefox  --widths 1440,390
  *          --themes light,dark  --step 0.1 (screens)  --pages /  --out report.json
@@ -22,7 +22,7 @@
  */
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
-import { measureFlight, runsFlight } from './lib/legibility.mjs';
+import { measureFlight, runsFlight } from './lib/legibility.mts';
 
 const require = createRequire(import.meta.url);
 let pw;

@@ -9,7 +9,7 @@
 # Before running, know this: `vercel curl` gets past the login with the project's "protection bypass for automation"
 # secret. If the project has none it may make one, which is a change to a project setting: that is the owner's to
 # allow. To use an existing secret without that, pass it yourself (it is not printed):
-#   VERCEL_AUTOMATION_BYPASS_SECRET=... node scripts/subscribe-e2e.mjs https://<preview> --no-db
+#   VERCEL_AUTOMATION_BYPASS_SECRET=... node scripts/subscribe-e2e.mts https://<preview> --no-db
 #
 # It sends six requests as one made-up address at example.com and prints each answer. It cannot see the database, so
 # the proof that a row was stored is the second answer ("already"). The test row STAYS: delete it in the Neon console

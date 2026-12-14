@@ -3,7 +3,7 @@
  * The home page at 120 Hz on a display that has only 60: is anything in the
  * flight a matter of frames instead of time?
  *
- *   NODE_PATH=<playwright modules> node scripts/flight-rate-check.mjs <base url> <out dir>
+ *   NODE_PATH=<playwright modules> node scripts/flight-rate-check.mts <base url> <out dir>
  *
  * The page's one frame loop (src/lib/frame.ts) is driven through
  * `requestAnimationFrame`. Here that is replaced: on every real frame the

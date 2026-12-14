@@ -25,7 +25,7 @@
  * Playwright is not a dependency of this repo. Point NODE_PATH at an install
  * that has it:
  *
- *   NODE_PATH=.tools/node_modules node scripts/titles-test.mjs --base http://localhost:3140
+ *   NODE_PATH=.tools/node_modules node scripts/titles-test.mts --base http://localhost:3140
  *
  * Options: --widths 1440,390  --themes light,dark  --max 1.5 (the largest
  *          ratio allowed)  --settle 2600 (ms at each stop)  --out report.json
@@ -33,7 +33,7 @@
  */
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
-import { runsFlight, setTheme } from './lib/legibility.mjs';
+import { runsFlight, setTheme } from './lib/legibility.mts';
 
 const require = createRequire(import.meta.url);
 let pw;
@@ -62,7 +62,7 @@ const POINTS = String(arg('points', '0.1,0.47,0.9')).split(',').map(Number);
 
 /** Runs in the page: every composed block's stops, in screens, in page order. */
 function stops(points) {
-  return Array.from(document.querySelectorAll('.fl-words[data-fl-in]')).flatMap((el) => {
+  return Array.from(document.querySelectorAll<HTMLElement>('.fl-words[data-fl-in]')).flatMap((el) => {
     const a = Number(el.dataset.flIn);
     const b = Number(el.dataset.flOut);
     return points.map((p) => ({ stop: a + (b - a) * p, at: p }));

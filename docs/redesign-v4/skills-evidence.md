@@ -99,7 +99,7 @@ and pink gradients".
 
 | Skill | Path | What it decided |
 |---|---|---|
-| animation-performance | `~/.claude/skills/animation-performance/SKILL.md` | Design against 8 ms, not 16; name the cause before changing code; never drive children from an inherited CSS variable (the canvas is moved with its own `transform`); no stacked blurs; verify with a recording, which became `scripts/perf-trace.mjs` |
+| animation-performance | `~/.claude/skills/animation-performance/SKILL.md` | Design against 8 ms, not 16; name the cause before changing code; never drive children from an inherited CSS variable (the canvas is moved with its own `transform`); no stacked blurs; verify with a recording, which became `scripts/perf-trace.mts` |
 | apple-design | `~/.claude/skills/apple-design/SKILL.md` | Respond on pointer down; critically damped motion by default, bounce only after a throw (there is none); glass only for floating controls with a bright top edge; tracking that tightens with size; haptics on the causal event, on the same frame; the three accessibility media queries |
 | animate | `~/.claude/skills/animate/SKILL.md` | The "should this animate at all" gate: keyboard actions and the archive filter do not animate |
 | choreograph | `~/.claude/skills/choreograph/SKILL.md` | Lead, support, decoration roles for each beat; no uniform stagger; one entrance per container; exits simultaneous |

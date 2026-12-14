@@ -30,19 +30,19 @@ old one.
    budget and even from section to section on the owner's display
    (`performance.md`); the pointer's wake within a frame.
 6. **First visit**: no held frame while moving.
-7. **Words**: `scripts/legibility-test.mjs`, `scripts/words-test.mjs`,
-   `scripts/titles-test.mjs` pass at 390, 768, 1440 (and the wide
+7. **Words**: `scripts/legibility-test.mts`, `scripts/words-test.mts`,
+   `scripts/titles-test.mts` pass at 390, 768, 1440 (and the wide
    ones); nothing clipped or covered; the home page's words within the
    count `copy.md` gives (`checks.js`); copy follows `copy.md`.
-8. **Inner pages**: `scripts/overlap-test.mjs`, `scripts/fill-test.mjs`
+8. **Inner pages**: `scripts/overlap-test.mts`, `scripts/fill-test.mts`
    on every page, **a blog post and the blog index included**, at
    320, 390, 768 and 1440 in both themes. Lighthouse on the home
    page, one project page and one blog post, at 1440 and at 390.
    Every address (canonical, share image, feed, sitemap, robots,
    structured data) on `https://arav.pro`. No email address in any of
-   it: `scripts/address-search.mjs <base>` after a build from an empty
+   it: `scripts/address-search.mts <base>` after a build from an empty
    `.next` finds nothing.
-8a. **Links and controls**: `scripts/click-test.mjs <base>` on the
+8a. **Links and controls**: `scripts/click-test.mts <base>` on the
    production build: every link and control on `/`, `/work`, a project
    page, `/blog` and a post is pressed for real at 1440 with a mouse
    and at 390 with touch, in both themes, and must do what it says
@@ -50,12 +50,12 @@ old one.
    a state that changes; a link that writes to an address fails). Then the same with `--noscript`: every link
    on the pages with scripts off. It takes about ten minutes; add a
    route with `--routes` when a page gains a control of a new kind.
-8b. **Sound**: `scripts/sound-visit.mjs` (first and second visits in
+8b. **Sound**: `scripts/sound-visit.mts` (first and second visits in
    Chromium, WebKit and Firefox: when the sound starts, what the
-   control says, nothing in a console), `scripts/sound-load.mjs` (the
+   control says, nothing in a console), `scripts/sound-load.mts` (the
    sound's script is not asked for before the load ends or the largest
    paint, and never for a muted reader), and after a change to the mix
-   `scripts/audio-check.mjs --only walk,walk-night,walk-lean,power-start,power-mute,power-mute-hero,power-hidden`
+   `scripts/audio-check.mts --only walk,walk-night,walk-lean,power-start,power-mute,power-mute-hero,power-hidden`
    (about -23 LUFS, no click). See `sound.md`.
 9. **Code**: `pnpm lint`, `pnpm exec tsc --noEmit`,
    `pnpm exec vitest run`, `pnpm build`; no console errors; pages read

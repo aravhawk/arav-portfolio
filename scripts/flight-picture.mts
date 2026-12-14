@@ -3,9 +3,9 @@
  * The flight's picture, pinned and compared: the check that a change to the
  * engine has not changed what a reader sees at rest.
  *
- *   NODE_PATH=<playwright modules> node scripts/flight-picture.mjs capture <base url> <out dir>
+ *   NODE_PATH=<playwright modules> node scripts/flight-picture.mts capture <base url> <out dir>
  *     [--positions 32] [--at 0,1.5,28] [--theme light,dark] [--size wide,tall] [--scale 0.7]
- *   node scripts/flight-picture.mjs compare <dir a> <dir b> [--crops <out dir>] [--floor 0.99]
+ *   node scripts/flight-picture.mts compare <dir a> <dir b> [--crops <out dir>] [--floor 0.99]
  *
  * `capture` opens the home page on the real GPU and, at evenly spaced scroll
  * positions from the top to the foot, pins everything a frame depends on
@@ -297,7 +297,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (mode === 'capture') await capture();
   else if (mode === 'compare') compare();
   else {
-    console.error('usage: flight-picture.mjs capture <base> <out> | compare <a> <b>');
+    console.error('usage: flight-picture.mts capture <base> <out> | compare <a> <b>');
     process.exit(2);
   }
 }

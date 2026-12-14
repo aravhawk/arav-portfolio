@@ -1,5 +1,5 @@
 /**
- * The legibility check, shared by legibility-test.mjs and overlap-test.mjs.
+ * The legibility check, shared by legibility-test.mts and overlap-test.mts.
  *
  * The home page sets its words over a moving picture, so their contrast is
  * measured, not assumed. At a scroll position this collects each visible
@@ -11,7 +11,7 @@
 
 /** Runs in the page: every visible line of text set over the picture. */
 function linesOverPicture() {
-  const lum = (rgb) => {
+  const lum = (rgb: string) => {
     const m = rgb.match(/[\d.]+/g).map(Number);
     const c = m.slice(0, 3).map((v) => {
       const x = v / 255;
@@ -54,7 +54,7 @@ function linesOverPicture() {
       if (wiped && /inset\([^)]* (100|[5-9]\d(\.\d+)?)% /.test(getComputedStyle(wiped).clipPath)) continue;
       range.selectNodeContents(node);
       for (const whole of range.getClientRects()) {
-        let r = whole;
+        let r: Pick<DOMRect, 'left' | 'top' | 'width' | 'height' | 'bottom'> = whole;
         if (mask) {
           const top = Math.max(whole.top, mask.top);
           const bottom = Math.min(whole.bottom, mask.bottom);

@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "target": "ES2022",
+    "strict": false,
+    "incremental": false
+  },
+  "include": ["**/*.mts"],
+  "exclude": ["refresh-metrics.mts"]
+}

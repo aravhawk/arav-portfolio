@@ -10,7 +10,7 @@ import { COLS, colApex, colHeights } from '@/water/world';
  * of scroll, at every frame size the page is composed for, with every name
  * set whole: no two captions intersect, no leader crosses another or runs
  * behind a caption, all of it stands clear of the nav and inside the frame.
- * (scripts/words-test.mjs checks the same of the rendered page.)
+ * (scripts/words-test.mts checks the same of the rendered page.)
  */
 
 const FRAMES: [number, number][] = [

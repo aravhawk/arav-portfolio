@@ -13,7 +13,7 @@ describe('the cost map', () => {
     for (const shape of ['wide', 'tall'] as const) {
       for (const theme of ['light', 'dark'] as const) {
         const row = map[shape][theme];
-        // (A flight that has been made longer or shorter needs its map measured again: scripts/flight-frame-cost.mjs --map.)
+        // (A flight that has been made longer or shorter needs its map measured again: scripts/flight-frame-cost.mts --map.)
         expect(Math.abs((row.length - 1) * map.step - END_AT)).toBeLessThan(0.75);
         for (const v of row) expect(v).toBeGreaterThan(0.1);
       }

@@ -75,7 +75,7 @@ of `src/components/sound.css`.
 - On a narrow screen the nav's mark and links give up side padding so
   the control and the switch keep their targets (`nav.css`).
 
-`scripts/sound-sheet.mjs <base> <outdir>` photographs every state, at
+`scripts/sound-sheet.mts <base> <outdir>` photographs every state, at
 rest, pointed at, focused and pressed, in both themes at 1x and 2x, and
 writes what the keys do.
 
@@ -93,7 +93,7 @@ the handler checks `navigator.userActivation.isActive`. A wheel is tried
 only when the browser explicitly reports activation. Later gestures can
 retry until the context runs. The M shortcut stays available after startup.
 
-`scripts/sound-visit.mjs` runs first and second visits in Chromium,
+`scripts/sound-visit.mts` runs first and second visits in Chromium,
 WebKit and Firefox. A real browser does not count a wheel; the WebKit
 and Firefox builds Playwright drives do count the wheel it sends, so
 there the sound starts on it, and the script holds the page to what the
@@ -106,7 +106,7 @@ browser itself said.
   second after the page's `load` event, at an idle moment (`whenCalm`,
   the one gate), or at the reader's first gesture if that comes sooner;
   never in the first load, never before the largest paint, and never
-  for a muted reader until they turn it on. `scripts/sound-load.mjs`
+  for a muted reader until they turn it on. `scripts/sound-load.mts`
   proves each.
 - The sound reads the world's plan (`src/water/registry.ts` and what it
   imports), and that file carries the picture's shader text (61 kB
@@ -121,9 +121,9 @@ browser itself said.
 
 ## Levels
 
-`scripts/audio-check.mjs` renders scripted visits offline through the
+`scripts/audio-check.mts` renders scripted visits offline through the
 page's own graph and measures them (`NODE_PATH=<playwright> node
-scripts/audio-check.mjs --out <dir>`). What must hold:
+scripts/audio-check.mts --out <dir>`). What must hold:
 
 - **`walk`** (the first screen, then every place in the flight's order,
   1.6 s to each and 6 s there, the ending held): **-23 LUFS** within 1,

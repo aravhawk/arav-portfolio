@@ -4,7 +4,7 @@
 // It is loaded before the program it stands under:
 //
 //   STANDIN_FILE=.tools/out/n1/standin.json DATABASE_URL=postgresql://standin:standin@db.standin.invalid/arav \
-//     NODE_OPTIONS="--import $PWD/scripts/lib/neon-standin.mjs" pnpm exec next start -p 3184
+//     NODE_OPTIONS="--import $PWD/scripts/lib/neon-standin.mts" pnpm exec next start -p 3184
 //
 // The Neon serverless driver sends each statement as an HTTPS POST to its host's `/sql`. This file answers those
 // requests itself, for the host `*.standin.invalid` only (a name that can never resolve), from a small table kept in
@@ -13,7 +13,7 @@
 // It is NOT Postgres. It knows the four statements the signup and its scripts send, and it keeps the two rules of
 // db/subscribers.sql that the signup leans on: an address is unique, and it is stored in lower case. It proves the
 // route, the driver's call and the form work together; it does not prove the SQL against a real server. That is
-// what `pnpm db:apply` and `scripts/subscribe-e2e.mjs` are for, with the real DATABASE_URL.
+// what `pnpm db:apply` and `scripts/subscribe-e2e.mts` are for, with the real DATABASE_URL.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';

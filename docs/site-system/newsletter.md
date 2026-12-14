@@ -20,9 +20,9 @@ schedule.
 | The one SQL statement | `src/lib/subscribe/db.ts` (Neon serverless driver, `DATABASE_URL`) |
 | The route | `src/app/api/subscribe/route.ts` (POST only) |
 | The pages a form post without scripts lands on | `src/app/newsletter/[state]/page.tsx` (five, static, not indexed, not in the sitemap) |
-| The table | `db/subscribers.sql`. The site makes it itself if it is missing, once on each warm instance before its first insert (`src/lib/subscribe/schema.ts`, the same statement: a test holds the two equal). `pnpm db:apply` (`scripts/db-apply.mjs`) applies and describes it from a machine that has the connection string |
+| The table | `db/subscribers.sql`. The site makes it itself if it is missing, once on each warm instance before its first insert (`src/lib/subscribe/schema.ts`, the same statement: a test holds the two equal). `pnpm db:apply` (`scripts/db-apply.mts`) applies and describes it from a machine that has the connection string |
 | Tests | `tests/subscribe/` (no network: the database call is replaced) |
-| End to end, and every state photographed | `scripts/subscribe-e2e.mjs`, `scripts/subscribe-states.mjs`, `scripts/lib/neon-standin.mjs` |
+| End to end, and every state photographed | `scripts/subscribe-e2e.mts`, `scripts/subscribe-states.mts`, `scripts/lib/neon-standin.mts` |
 
 ## Where it stands
 
@@ -120,7 +120,7 @@ from the Neon console into `.env.local` yourself. Never commit it.
 
 - A new sentence: `messages.ts`. Each of the three reasons must set in
   one line in the ending's small print at 390 wide, clear of the feed
-  at the line's right end; `scripts/subscribe-states.mjs` measures it.
+  at the line's right end; `scripts/subscribe-states.mts` measures it.
 - The home page shows one word of the field ("Subscribe"): the page's
   count is 301, 300 and that word (`copy.md`). Do not add a visible
   line to the ending: the block's height is what keeps the headline
@@ -133,10 +133,10 @@ from the Neon console into `.env.local` yourself. Never commit it.
   `'use client'` of its own (it rides in `Ending.tsx`'s module): as
   files of their own they are one more script and one more stylesheet
   before the first paint (`performance.md`).
-- After any change: `scripts/subscribe-states.mjs` (add `--noscript`
-  with the stand-in running) and `scripts/click-test.mjs` against a
+- After any change: `scripts/subscribe-states.mts` (add `--noscript`
+  with the stand-in running) and `scripts/click-test.mts` against a
   production build. To run the site with the stand-in for the
-  database, see the head of `scripts/lib/neon-standin.mjs`.
+  database, see the head of `scripts/lib/neon-standin.mts`.
 
 Change log: 2026-11-21 N1 first version. 2026-11-21 R1: its place in the
 ending and on /blog.

@@ -1,6 +1,6 @@
 // Every link and control on a page, really clicked: what each one did.
 //
-//   NODE_PATH=<playwright modules> node scripts/click-test.mjs <base> [outdir] [--routes /,/work] [--sizes 1440,390] [--themes light,dark] [--noscript]
+//   NODE_PATH=<playwright modules> node scripts/click-test.mts <base> [outdir] [--routes /,/work] [--sizes 1440,390] [--themes light,dark] [--noscript]
 //
 // Against a production build (`pnpm build && pnpm exec next start -p <port>`). For each route, at 1440 wide with a
 // mouse and at 390 wide with touch, in both themes, the script lists every link and control the page shows, brings
@@ -138,7 +138,7 @@ async function run(browser, width, theme) {
     } catch {}
     // What the page itself saw of the last press: the link or control the click event reached.
     window.__ct = null;
-    document.addEventListener('click', (e) => { window.__ct = e.target.closest?.('[data-ct]')?.getAttribute('data-ct') ?? 'elsewhere'; }, true);
+    document.addEventListener('click', (e) => { window.__ct = (e.target as Element).closest?.('[data-ct]')?.getAttribute('data-ct') ?? 'elsewhere'; }, true);
   }, theme);
 
   const rows = [];

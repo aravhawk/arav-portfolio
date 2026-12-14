@@ -5,7 +5,7 @@
  *
  * The home page is the flight: its words are set over a picture, so there
  * is no mask to compare. On a page that runs the flight the test measures
- * instead (scripts/lib/legibility.mjs): at 40 or more scroll steps, in both
+ * instead (scripts/lib/legibility.mts): at 40 or more scroll steps, in both
  * themes, it hides the words, photographs the picture behind each line, and
  * fails any line whose contrast against the worst pixels behind it is under
  * WCAG AA (4.5 to 1, or 3 to 1 for large type). The ending, at rest at the
@@ -29,14 +29,14 @@
  * that has it:
  *
  *   NODE_PATH=~/.t3/portfolio-redesign-v4/tools/node_modules \
- *     node scripts/overlap-test.mjs --base http://localhost:3133
+ *     node scripts/overlap-test.mts --base http://localhost:3133
  *
  * Options: --browsers chromium,webkit,firefox  --widths 320,390,...
  *          --pages /,/work,...  --steps 40  --out report.json
  */
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
-import { measureFlight, runsFlight, setTheme } from './lib/legibility.mjs';
+import { measureFlight, runsFlight, setTheme } from './lib/legibility.mts';
 
 const require = createRequire(import.meta.url);
 let pw;
@@ -245,7 +245,7 @@ for (const name of browsers) {
     });
     for (const path of pages) {
       const page = await ctx.newPage();
-      const row = { browser: name, width, path, steps: 0, overlaps: [], legibility: [], engine: true };
+      const row: Record<string, unknown> & { steps: number; lines?: number; worst?: number; overlaps: unknown[]; legibility: unknown[] } = { browser: name, width, path, steps: 0, overlaps: [], legibility: [], engine: true };
       try {
         await page.goto(base + path, { waitUntil: 'load' });
         if (await page.evaluate(() => !!document.querySelector('.pg-ground'))) {
