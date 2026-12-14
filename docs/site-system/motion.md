@@ -109,7 +109,7 @@ the model for a small control in the nav:
   (`boot` in `layout.tsx`); the switch is drawn from `data-theme`, so
   it is right in that paint too.
 
-`scripts/toggle-sheet.mjs <base> <outdir>` photographs every state at
+`scripts/toggle-sheet.mts <base> <outdir>` photographs every state at
 1x and 2x, enlarged, with the travel frame by frame, and writes the
 control's name, role, sizes and what the keys do.
 
@@ -136,7 +136,7 @@ its block where the ground under it is lost first: `data-fl-until`, used
 by the first screen's sentence and by the delta's recognition lines,
 which the dawn's light reaches a tenth of a screen early on a phone). No word may ever be covered,
 and no two lines may intersect at any scroll position
-(`scripts/words-test.mjs`).
+(`scripts/words-test.mts`).
 
 ## Transitions between sections
 

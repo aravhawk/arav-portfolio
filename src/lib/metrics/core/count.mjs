@@ -1,6 +1,6 @@
 // @ts-check
 // Pure helpers for reading and validating counts. No imports, no I/O:
-// shared by the Next runtime, scripts/refresh-metrics.mjs and the tests.
+// shared by the Next runtime, scripts/refresh-metrics.mts and the tests.
 
 /** @type {Record<string, number>} */
 const MULTIPLIERS = { k: 1e3, m: 1e6, b: 1e9 };

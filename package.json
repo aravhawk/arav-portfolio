@@ -1,4 +1,5 @@
 {
+  "packageManager": "pnpm@11.29.1",
   "name": "arav-portfolio",
   "version": "0.1.0",
   "private": true,
@@ -7,10 +8,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint src/ scripts/ tests/",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p scripts",
     "test": "vitest run",
-    "metrics:refresh": "node scripts/refresh-metrics.mjs",
-    "db:apply": "node scripts/db-apply.mjs"
+    "metrics:refresh": "node scripts/refresh-metrics.mts",
+    "db:apply": "node scripts/db-apply.mts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",

@@ -11,7 +11,7 @@ Each of these cost time on this build.
   clock when it has little to do: a frame that takes 5.5 ms flat out
   read 12.5 ms from a timer query on a running page. A governor that
   trusts it lowers the resolution for nothing. Time a frame with the
-  queue drained (`scripts/flight-frame-cost.mjs`), and let the running
+  queue drained (`scripts/flight-frame-cost.mts`), and let the running
   page work its pace out from the measured map (`pace.ts`).
 - **One program that carries every subject is not a fallback.** It
   costs 70 to 100 ms a frame, ten times a stretch's own variant.
@@ -39,7 +39,7 @@ Each of these cost time on this build.
   build.
 - **Words on a busy ground.** A title must stand wholly on one calm
   surface through its station's whole move, not only at the composed
-  frame (`scripts/titles-test.mjs` measures three points a stretch).
+  frame (`scripts/titles-test.mts` measures three points a stretch).
 - **Glass.** Frosted, blurred or translucent panels read as AI-made
   to the owner. Use plates.
 - **A lee that shows its edge.** The calm ground under words must
@@ -84,7 +84,7 @@ Each of these cost time on this build.
   pressable added to the flight must be given `pointer-events: auto`
   by the rule that shows it, and the same again in the page without
   scripts, where a rule that holds a piece until its block sets can
-  outweigh the one that frees it. `scripts/click-test.mjs` presses
+  outweigh the one that frees it. `scripts/click-test.mts` presses
   every link and control for real, with scripts and without, and fails
   on one that does not answer.
 - **A synthetic click proves nothing.** `element.click()` and
@@ -109,18 +109,18 @@ Each of these cost time on this build.
   after its `load` event. The sound's script was first asked for at the
   first idle moment after the load, and on `/work` that was 6 ms before
   the picture's paint. It now waits a second more
-  (`SoundToggle.tsx`); `scripts/sound-load.mjs` fails if it is early.
+  (`SoundToggle.tsx`); `scripts/sound-load.mts` fails if it is early.
 - **A test browser may count a wheel as the reader's act.** Chrome,
   Safari and Firefox do not let sound start on a scroll. The WebKit and
   Firefox builds Playwright drives do count the wheel it sends. Ask the
   browser (`navigator.userActivation`) and hold the page to its answer,
-  as `scripts/sound-visit.mjs` does; do not write the test to a rule
+  as `scripts/sound-visit.mts` does; do not write the test to a rule
   the test browser does not keep.
 - **Nothing on the page moves while the driver builds a program.** A
   CSS animation of `transform` or `opacity` is carried by the
   compositor through a busy main thread, but not through a program's
   first draw: the GPU process itself is held, and no frame is presented
-  for 0.3 to 1.7 s (`scripts/loader-film.mjs`, `shown`: about 100 frames
+  for 0.3 to 1.7 s (`scripts/loader-film.mts`, `shown`: about 100 frames
   presented in a first visit's 6.7 s, the longest gap 1.7 s). So what
   stands during a first visit's wait is made of states, not of motion: a
   spinner, a shimmer or a pulse would be seen to stick.

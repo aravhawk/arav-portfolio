@@ -42,13 +42,13 @@ What that took, in order:
 7. **Its subject in `SUBJECTS`** of `tests/water/camera.test.ts`.
 8. **The proof and the measurements**: the pinned picture of every
    other station at its own stop against the build before
-   (`scripts/flight-picture.mjs`; later stops are that station's length
-   further down); the cost map made again (`flight-frame-cost.mjs
+   (`scripts/flight-picture.mts`; later stops are that station's length
+   further down); the cost map made again (`flight-frame-cost.mts
    --map`); a first visit; `coverFlight`'s limit if the lower river
    would otherwise need one more broad program.
 9. **Its stills and its share card**: `public/media/scenes/<slug>-*`
    (four shapes, two themes) and `public/og/<slug>.jpg` with its line
-   in the manifest (`scripts/capture-og.mjs --only <slug>`).
+   in the manifest (`scripts/capture-og.mts --only <slug>`).
 
 ## Add a station
 
@@ -116,8 +116,8 @@ A route under `src/app/`, wrapped in the page shell
 (`src/components/PageShell.tsx`), opening on a scene band and ending
 on a next band, on `.pg-ground`, with type from the tokens in
 `src/app/pages.css`. No screenful under a third filled
-(`scripts/fill-test.mjs`); every line against its ground
-(`scripts/overlap-test.mjs`).
+(`scripts/fill-test.mts`); every line against its ground
+(`scripts/overlap-test.mts`).
 
 Change log: 2026-11-22 R3: the standing rule and its worked example (envfetch).
 

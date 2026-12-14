@@ -16,7 +16,7 @@
  * Re-run it whenever the first frame changes (the name's look, the light,
  * the lake), against a running server (a production build photographs best):
  *
- *   NODE_PATH=.tools/node_modules node scripts/capture-poster.mjs --base http://localhost:3166
+ *   NODE_PATH=.tools/node_modules node scripts/capture-poster.mts --base http://localhost:3166
  *
  * Nothing here is typed in: the bands are read from the page's own first
  * script (`posterBoot` in src/water/poster.ts writes them into the page).
@@ -113,7 +113,7 @@ for (const [id, lo, hi] of bands) {
     const png = await page.screenshot({ type: 'png' });
     await ctx.close();
     const meta = await sharp(png).metadata();
-    const row = { id, theme, lo, hi, w: meta.width, h: meta.height };
+    const row: Record<string, unknown> & Partial<Record<"avif" | "webp", { kb: number; quality: number }>> = { id, theme, lo, hi, w: meta.width, h: meta.height };
     for (const kind of ['avif', 'webp']) {
       const { buf, q } = await encode(png, kind);
       writeFileSync(join(outDir, `${id}-${theme}.${kind}`), buf);

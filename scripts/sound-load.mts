@@ -2,7 +2,7 @@
 /**
  * When the sound's code is fetched, and what it weighs.
  *
- *   NODE_PATH=<a node_modules with playwright> node scripts/sound-load.mjs --base http://localhost:3184 [--routes /,/work,/blog] [--press] [--muted]
+ *   NODE_PATH=<a node_modules with playwright> node scripts/sound-load.mts --base http://localhost:3184 [--routes /,/work,/blog] [--press] [--muted]
  *
  * For each route, a first visit in Chromium: every script the page asks
  * for, when (ms from the start of the navigation), its size gzipped, and

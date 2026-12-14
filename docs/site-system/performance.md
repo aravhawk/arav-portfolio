@@ -20,7 +20,7 @@ M4 at a 3456 by 2234 output (one drained frame: see "how to measure"):
 - **Phones and laptops from 2021 on:** a steady 60.
 - **At rest the picture is the picture.** Full resolution, full
   shading, and the same frame as before any change to the engine
-  (`scripts/flight-picture.mjs`, structural similarity 0.99 or more at
+  (`scripts/flight-picture.mts`, structural similarity 0.99 or more at
   32 positions, both themes, wide and tall). Resolution may be lower
   only while the camera travels, never under 0.7 of the screen a side
   on a desktop, and never blurred: one sharpening pass, grain at the
@@ -62,7 +62,7 @@ say what it adds to the wait behind the still (a subject adds 0.1 to
 `tests/water/cover.test.ts` holds the broad variants to four).
 
 After any change to what a frame costs, or to the flight's length,
-**measure the cost map again** (`flight-frame-cost.mjs --map`):
+**measure the cost map again** (`flight-frame-cost.mts --map`):
 `tests/water/pace.test.ts` fails when the map and the flight's length
 disagree.
 
@@ -82,7 +82,7 @@ this file): count the gzipped bytes before and after.
 All against a production build (`pnpm build && pnpm exec next start -p
 <port>`), alone on the GPU, with Playwright on `NODE_PATH`.
 
-- `scripts/flight-frame-cost.mjs <url> <out>`: one drained frame at
+- `scripts/flight-frame-cost.mts <url> <out>`: one drained frame at
   every quarter screen, both themes, 3456 by 2234 and 780 by 1688, with
   full shading at the screen's resolution. `--map
   src/water/cost-map.json` writes the cost map. `--governed` times the
@@ -91,33 +91,33 @@ All against a production build (`pnpm build && pnpm exec next start -p
   as on the owner's machine (read the times against the M4 budgets
   above). Use `--repeat 3` or more with `--governed`: a single frame
   after a quiet spell reads long.
-- `scripts/flight-picture.mjs capture|compare`: the pinned picture at
+- `scripts/flight-picture.mts capture|compare`: the pinned picture at
   rest against a reference build; `--scale 0.7` for what the travelling
   path draws.
-- `scripts/flight-first-visit.mjs`: a first visit with programs the
+- `scripts/flight-first-visit.mts`: a first visit with programs the
   driver has never built (each fragment shader is given a fresh
   unreachable branch): time to the live picture, every late frame and
   long task after it with what was being built, and any program built
   within 400 ms of the reader's last act. `--warm` is the returning
   reader.
-- `scripts/flight-rate-check.mjs`: the page at 120 Hz on a 60 Hz
+- `scripts/flight-rate-check.mts`: the page at 120 Hz on a 60 Hz
   display (two frame callbacks to a real frame): scroll, entrance, the
   picture's clock and the pace against the same visit at 60.
-- `scripts/flight-scroll-curves.mjs <a> <b>`: the same hand on two
+- `scripts/flight-scroll-curves.mts <a> <b>`: the same hand on two
   builds; where the scroll, the camera and the words stand against
   time.
-- `scripts/perf-trace.mjs`: a real Chrome trace of a whole scroll
+- `scripts/perf-trace.mts`: a real Chrome trace of a whole scroll
   (desktop 1440 and 1728 at 2x, a phone with the CPU slowed four times);
   frame intervals per screen, long tasks, the canvas's backing size.
 - A program is truly built at its first draw and the driver keeps it
   between visits, so a harness that has run before sees no compile
-  stall: test a first visit with `flight-first-visit.mjs`.
+  stall: test a first visit with `flight-first-visit.mts`.
 - To weigh a shader term, draw the whole frame with one variant and a
   switch defined (`engine.holdVariant(mask, ['DAY', 'DBG_NO_NAME'])`),
   each into a drained frame of its own.
 
 For ice changes, run `NODE_PATH=<playwright modules> node
-scripts/ice-frame-cost.mjs <production URL>` on the M4. Optional arguments
+scripts/ice-frame-cost.mts <production URL>` on the M4. Optional arguments
 select comma-separated screen positions and themes. The harness pins the
 camera, entrance, scene clock and shading tier. It verifies the drawing
 buffer and waits for each tile's own shader. Three fresh Chromium
@@ -144,7 +144,7 @@ differences. Use the separate absolute run to track the display budget.
 
 Measured on the M4 (60 Hz). "As his machine would choose" is the
 engine told it has a 120 Hz display and a GPU twice this one
-(`flight-frame-cost.mjs --governed --base 8.333 --speed 0.5`), with the
+(`flight-frame-cost.mts --governed --base 8.333 --speed 0.5`), with the
 times it then takes here read against the M4 budgets above.
 
 - **The frame at rest is unchanged**: 128 pinned frames against the
@@ -243,7 +243,7 @@ with other work running on the machine (so read the pairs, not the
 absolutes).
 
 - **The time to the live picture is unchanged**: a first visit 6.4 to
-  6.7 s after against 6.8 to 7.0 s before (`flight-first-visit.mjs`,
+  6.7 s after against 6.8 to 7.0 s before (`flight-first-visit.mts`,
   day and night); a returning visit 0.91 to 0.93 s against 0.88 to 0.93.
   After it: no task over 50 ms and no program built while the reader
   moves, in either build.

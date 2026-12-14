@@ -2,10 +2,10 @@
 /**
  * The loading sequence, filmed: a visit to the home page from the navigation to `--after` ms past the live picture.
  *
- *   NODE_PATH=<playwright modules> node scripts/loader-film.mjs <base url> <out dir> <width> <height> <light|dark>
+ *   NODE_PATH=<playwright modules> node scripts/loader-film.mts <base url> <out dir> <width> <height> <light|dark>
  *     [--warm] [--reduced] [--scroll] [--noscript] [--after 2600] [--n 12]
  *
- * A first visit by default (every fragment shader is made new to the driver, as flight-first-visit.mjs does);
+ * A first visit by default (every fragment shader is made new to the driver, as flight-first-visit.mts does);
  * `--warm` visits once and films the second visit, the returning reader's. `--scroll` wheels down for as long as
  * the sequence stands: the page must still be at its top when the picture comes up (`yAtLive`). `--noscript`
  * films the page without scripts, which must show no sequence at all.
@@ -40,7 +40,7 @@ if (!flag('warm')) {
   }, 100000 + Math.floor(Math.random() * 8000000));
 }
 await ctx.addInitScript(() => {
-  const log = (window.__film = { marks: {}, cls: 0, lcp: 0, frames: [] });
+  const log = (window.__film = { marks: {}, yAtLive: undefined as number | undefined, cls: 0, lcp: 0, frames: [] });
   const seen = (k) => { if (!(k in log.marks)) log.marks[k] = Math.round(performance.now()); };
   const read = () => {
     const s = document.documentElement.dataset;

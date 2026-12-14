@@ -2,7 +2,7 @@
 /**
  * A first visit to the home page, with programs the driver has never built.
  *
- *   NODE_PATH=<playwright modules> node scripts/flight-first-visit.mjs <base url> <out dir>
+ *   NODE_PATH=<playwright modules> node scripts/flight-first-visit.mts <base url> <out dir>
  *     [--theme light|dark] [--profile wide|phone] [--speed 0.8] [--wait 3000] [--warm]
  *
  * Every fragment shader is given an unreachable branch with a literal of its

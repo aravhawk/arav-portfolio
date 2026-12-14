@@ -42,12 +42,12 @@ describe('content/metrics.snapshot.json', () => {
     expect(committed.mergedPrs.query).toContain('-repo:Kanishksasi/Investo');
   });
 
-  it('counts the five repositories of the definitive list', () => {
+  it('counts the six repositories of the definitive list', () => {
     assertSnapshot(committed);
     const repos = new Map<string, number>();
     for (const entry of committed.mergedPrs.ledger) repos.set(entry.repo, (repos.get(entry.repo) ?? 0) + 1);
     expect([...repos.keys()].sort()).toEqual(
-      ['Kilo-Org/kilocode', 'devMEremenko/XcodeBenchmark', 'fakerybakery/openbridge', 'junhoyeo/tokscale', 'pingdotgg/t3code'].sort(),
+      ['AJDSBS/tonyStark', 'Kilo-Org/kilocode', 'devMEremenko/XcodeBenchmark', 'fakerybakery/openbridge', 'junhoyeo/tokscale', 'pingdotgg/t3code'].sort(),
     );
     expect(repos.get('pingdotgg/t3code')).toBeGreaterThanOrEqual(9);
     expect(repos.get('junhoyeo/tokscale')).toBeGreaterThanOrEqual(3);

@@ -2,7 +2,7 @@
 // (dark), at 1x and at 2x, each enlarged so its pixels can be counted; then the knob's travel, frame by frame, with
 // motion and with reduced motion.
 //
-//   NODE_PATH=<playwright modules> node scripts/toggle-sheet.mjs <base> <outdir>
+//   NODE_PATH=<playwright modules> node scripts/toggle-sheet.mts <base> <outdir>
 //
 // Writes toggle-sheet.png and toggle.json (the control's name, role, state, target size and what the keys do).
 
@@ -17,7 +17,7 @@ const out = process.argv[3] || '.tools/out/toggle';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 const shots = [];
-const facts = {};
+const facts: Record<string, unknown> = {};
 
 async function open(theme, dpr, extra = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 600 }, deviceScaleFactor: dpr, colorScheme: theme, ...extra });
@@ -50,7 +50,7 @@ for (const dpr of [1, 2])
     }
     await page.waitForTimeout(200);
     await snap(page, `${tag} focus`);
-    await page.evaluate(() => document.activeElement?.blur());
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     await toggle.hover();
     await page.mouse.down();
     await page.waitForTimeout(250);
@@ -71,13 +71,13 @@ for (const dpr of [1, 2])
       // From the keyboard: Space and Enter each change it, it says its new state, and nothing is in transition.
       await toggle.focus();
       await page.keyboard.press('Space');
-      facts.afterSpace = { theme: await page.evaluate(() => document.documentElement.dataset.theme), checked: await toggle.getAttribute('aria-checked'), stored: await page.evaluate(() => localStorage.getItem('theme')), running: await page.evaluate(() => document.querySelector('.nav-toggle').getAnimations({ subtree: true }).length) };
+      facts.afterSpace = { theme: await page.evaluate(() => document.documentElement.dataset.theme), checked: await toggle.getAttribute('aria-checked'), stored: await page.evaluate(() => localStorage.getItem('theme')), running: await page.evaluate(() => document.querySelector<HTMLElement>('.nav-toggle').getAnimations({ subtree: true }).length) };
       await page.keyboard.press('Enter');
-      facts.afterEnter = { theme: await page.evaluate(() => document.documentElement.dataset.theme), checked: await toggle.getAttribute('aria-checked'), running: await page.evaluate(() => document.querySelector('.nav-toggle').getAnimations({ subtree: true }).length) };
+      facts.afterEnter = { theme: await page.evaluate(() => document.documentElement.dataset.theme), checked: await toggle.getAttribute('aria-checked'), running: await page.evaluate(() => document.querySelector<HTMLElement>('.nav-toggle').getAnimations({ subtree: true }).length) };
       // With the pointer: what moves, and for how long.
       await toggle.click();
       facts.afterClick = await page.evaluate(() =>
-        document.querySelector('.nav-toggle').getAnimations({ subtree: true }).map((a) => `${a.transitionProperty} ${a.effect.getTiming().duration} ms ${a.effect.getTiming().easing}`),
+        document.querySelector<HTMLElement>('.nav-toggle').getAnimations({ subtree: true }).map((a) => `${(a as CSSTransition).transitionProperty} ${a.effect.getTiming().duration} ms ${a.effect.getTiming().easing}`),
       );
       await page.waitForTimeout(400);
       await toggle.click();
@@ -100,10 +100,10 @@ for (const scheme of ['light', 'dark']) {
 for (const reduced of [false, true]) {
   const { context, page } = await open('light', 2, { reducedMotion: reduced ? 'reduce' : 'no-preference' });
   await page.mouse.move(10, 300);
-  await page.evaluate(() => document.querySelector('.nav-toggle').click());
+  await page.evaluate(() => document.querySelector<HTMLElement>('.nav-toggle').click());
   // (That click came from script, so it counts as the keyboard's: say it was a pointer's, and start again.)
   await page.evaluate(() => {
-    const t = document.querySelector('.nav-toggle');
+    const t = document.querySelector<HTMLElement>('.nav-toggle');
     t.click();
     t.removeAttribute('data-instant');
     void t.offsetWidth;
