@@ -43,10 +43,12 @@ describe('the scenes’ stills', () => {
     const widths = tall.srcSet.split(', ').map((entry) => parseInt(entry.split(' ')[1], 10));
     expect(widths[0]).toBe(640);
     expect(widths.filter((w) => w >= 1170)).toHaveLength(1);
-    for (const shape of ['band', 'bandtall'] as const) {
-      for (const theme of ['light', 'dark'] as const) {
-        const file = join(process.cwd(), 'public', stillSrc('lake', shape, theme));
-        expect(webpSize(file), file).toEqual(stillSize('lake', shape));
+    for (const scene of scenes.filter(s => s !== 'snow')) {
+      for (const shape of ['band', 'bandtall'] as const) {
+        for (const theme of ['light', 'dark'] as const) {
+          const file = join(process.cwd(), 'public', stillSrc(scene, shape, theme));
+          expect(webpSize(file), file).toEqual(stillSize(scene, shape));
+        }
       }
     }
   });

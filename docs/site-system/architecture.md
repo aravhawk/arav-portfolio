@@ -24,7 +24,9 @@ of the same world.
   one curve through every key. Wide and upright screens have their
   own keys. `poseAt(keys, s)` gives the pose at scroll `s`.
 - `dayAt(s)` is a scalar along the flight that the sound reads. Keep
-  its meaning.
+  its meaning. For the aurora, both sound and sky take the strength
+  and bearing from `moments.ts` on the light's clock. The audio path
+  has no dependency on the shader sources or the full sky table.
 - `lightAt(s)` is the light's own clock: the scroll without the
   stations marked `added` in the registry. The sky, `dayAt` and the
   valley's air read the scroll through it, so a station laid in later
@@ -49,7 +51,17 @@ of the same world.
   sky, lighting, final colour), `stations.ts` (the stations'
   objects and their lighting), `name.ts` (the name's plates),
   `ice.ts` (the lake field and shared ice material), `terrain.ts`, `sim.ts` (the water
-  simulation the pointer and the events disturb), `finish.ts`.
+  simulation the pointer and the events disturb), `water.ts` (wind,
+  swell and contact rings in world space), `finish.ts`.
+- `src/water/interaction.ts` projects mouse, pen and touch rays through
+  the current camera. Nearby contacts feed the rolling simulation.
+  Finite wave packets also bend reflections at any distance. The same
+  damped motion moves the eye around the focus and turns the key light.
+  Reduced motion clears both the input and spring state.
+- `src/water/stage.ts` prepares the bed, ice inclusions, name and
+  underwater table. The workers use the page's same-origin font files.
+  If worker canvas or font support is missing, the same raster and
+  distance functions run on the page.
 - `src/water/variants.ts`: the main pass is compiled in a variant per
   stretch of the flight and per theme (`#define`s), and a frame is
   drawn in pieces, each by the leanest variant that has drawn before
@@ -78,12 +90,18 @@ of the same world.
   quarter screen (`cost-map.json`) and from this device's speed, measured
   once behind the still (`calibrate`). The device pixel ratio is capped
   at 2 (`src/water/engine.ts`). An inner page's band is not paced.
-- **Programs** (`variants.ts`, `coverFlight`). Behind the still the page
-  builds the variants for the frame it opens on and three broad ones
-  that between them can draw any piece of any frame. A piece's own
-  variant is built only while the reader has left the page alone for
-  450 ms; until then the stretch's broad one draws it. Nothing is built
-  while the page moves.
+- **Programs** (`variants.ts`, `coverFlight`). Five programs cover the
+  current route for each theme. The opening warms the selected theme
+  up to the first real draw of each program. Neighbouring stretches
+  overlap, and each screen tile picks the cheapest program that contains
+  all its subjects. The page keeps that set even when the camera stops.
+  A scene band needs just its own view. The theme switch uses the
+  same coverage rule. On a cold switch, wait to draw the new programs
+  until the camera settles so scrolling stays responsive. The canvas
+  reports the light it actually shows in `data-light`. The switch and
+  the rest of the page follow the requested theme immediately. The
+  words over the scene and the section rail keep the palette of the
+  visible light until the new lighting dominates the dissolve.
 - `src/water/opening.ts`: the seam for the first visit's opening
   (`holdOpening`, `whenOpened`). `src/water/poster.ts`: the first
   paint is a still of the first frame, chosen by window shape and
@@ -91,8 +109,7 @@ of the same world.
 
 ## The loading sequence (L1)
 
-A first visit waits about six seconds behind the still while the driver
-builds the programs (`performance.md`). The wait is the hour before the
+A first visit waits behind the still while the driver builds the programs (`performance.md`). The wait is the hour before the
 light, told twice by the same reports:
 
 - **The grade.** One layer over the still (`.fl-poster::after`, a
@@ -155,9 +172,9 @@ light, told twice by the same reports:
 
 ## What a station is made of
 
-`FLIGHT` in `src/water/registry.ts` orders every stretch, including the opening, statement, delta and sea. Each definition supplies its relative stop and camera keys. A project station can also supply a slug, a water painter, a box or boxes, a feature bit, shader source, an event range and band framing. The registry computes the timeline once. Camera interpolation, the rail, the DOM section order and project bands use it.
+`FLIGHT` in `src/water/registry.ts` orders every stretch, including the opening, statement, delta and sea. Each definition supplies its relative stop and camera keys. A project station can also supply a slug, a water painter, a box or boxes, a feature bit, a shader key, an event range and band framing. The registry computes the timeline once. Camera interpolation, the rail, the DOM section order and project bands use it.
 
-`world.ts` replays each registered painter against the bed or the audio recorder. Shared coordinates and the existing water painters live in `geography.ts`. Custom shaders receive colour, the world ray and scroll progress inside the projected bounds. The existing confluence/pool tile join, media textures and cross-pass reflections have specialized paths. Existing metric figures, film and switch controls have specialized markup in the home page.
+`world.ts` replays each registered painter against the bed or the audio recorder. Shared coordinates and the existing water painters live in `geography.ts`. The renderer resolves the keys in `shaders/subjects.ts`, keeping GLSL out of the camera, bed and audio imports. Custom shaders receive colour, the world ray and scroll progress inside the projected bounds. The existing confluence/pool tile join, media textures and cross-pass reflections have specialized paths. Existing metric figures, film and switch controls have specialized markup in the home page.
 
 ## Inner pages
 
@@ -176,9 +193,9 @@ reads the world's plan and copies a few of the picture's numbers;
 
 Change log: 2026-11-18 first version (orchestrator).
 
-The velocity texture starts at zero. Until the first pointer impulse, advection
-and pressure projection preserve that value, so the engine skips those passes.
-A newly allocated simulation window starts with a fresh zero field.
+The simulation keeps its stream function in the wave texture. The slope
+pass takes the curl to recover the current. Each new window starts at zero.
+Contact rings live in world coordinates independently of that window.
 The shared clock stops in hidden tabs. An intersection observer also gates the
 flight's draw callback when the canvas has left the viewport, and marks the
 picture dirty on re-entry so reduced-motion readers get a fresh frame.

@@ -71,6 +71,7 @@ export function boxRect(cam: Basis, aspect: number, [lo, hi]: Box): Rect | null 
  * in front of the eye. (It errs wide: where the box runs past the eye the rectangle runs off the frame on that side.)
  */
 export function boxRectCut(cam: Basis, aspect: number, [lo, hi]: Box): Rect | null {
+  if (!boxInView(cam, aspect, lo, hi)) return null;
   const NEAR = 0.5;
   const tx = cam.tan * aspect;
   const ty = cam.tan;

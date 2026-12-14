@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { pickPoster } from '@/water/poster';
-import { LOAD_KEY, armLoad } from '@/water/load-steps';
+import { type PosterTable, pickPoster } from '@/water/poster';
+import { LOAD_KEY, PLAIN_VIEW, armLoad } from '@/water/load-steps';
 import type { FlightHandle } from '@/water/flight';
 
 declare global {
@@ -16,31 +16,71 @@ declare global {
  * paint, like the page's water. If WebGL2 or float targets are missing,
  * nothing mounts and the sections stack as a plain page.
  */
-export function FlightStage({ slab, sheet, tribs, cols, face }: { slab: string; sheet: string; tribs: string; cols: string; face: string }) {
+export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { posters: PosterTable; slab: string; sheet: string; tribs: string; cols: string; face: string }) {
   const root = useRef<HTMLDivElement>(null);
 
   // The first paint's still. The page's own first script chooses it on a fresh load; coming here from another page
   // nothing has, so it is chosen now, before the paint. It follows the theme for as long as it may be seen.
   useLayoutEffect(() => {
     // (And the loading sequence, armed by that same script on a fresh load: here when the page is come to from another.)
-    if (document.documentElement.dataset.load === undefined && document.documentElement.dataset.picture === undefined) armLoad(LOAD_KEY);
-    pickPoster();
-    window.addEventListener('themechange', pickPoster);
-    window.addEventListener('resize', pickPoster);
-    return () => {
-      window.removeEventListener('themechange', pickPoster);
-      window.removeEventListener('resize', pickPoster);
+    const media = window.matchMedia(PLAIN_VIEW);
+    if (!media.matches && document.documentElement.dataset.load === undefined && document.documentElement.dataset.picture === undefined) armLoad(LOAD_KEY);
+    const choose = () => {
+      if (!media.matches) pickPoster(posters);
     };
-  }, []);
+    choose();
+    media.addEventListener('change', choose);
+    window.addEventListener('themechange', choose);
+    window.addEventListener('resize', choose);
+    return () => {
+      media.removeEventListener('change', choose);
+      window.removeEventListener('themechange', choose);
+      window.removeEventListener('resize', choose);
+    };
+  }, [posters]);
 
   useEffect(() => {
     let cancelled = false;
     let handle: FlightHandle | null = null;
+    let stopLoading: (() => void) | undefined;
     const el = root.current;
     if (!el) return;
-    const start = () => {
+    const media = window.matchMedia(PLAIN_VIEW);
+    const html = document.documentElement;
+    const plain = () => {
+      stopLoading?.();
+      html.dataset.flight = 'off';
+      html.removeAttribute('data-load');
+    };
+    const dispose = () => {
+      handle?.engine.canvas.removeEventListener('webglcontextlost', lost);
+      handle?.destroy();
+      handle = null;
+      delete window.__flight;
+      delete window.__water;
+    };
+    const lost = () => {
+      dispose();
+      plain();
+    };
+    let started = false;
+    const sync = () => {
+      // A hidden canvas cannot draw the frame that releases the page.
+      // An already live one is paused by its visibility observer.
+      if (media.matches) return plain();
+      if (handle) {
+        html.dataset.flight = 'on';
+        handle.rebuild();
+        return;
+      }
+      if (started) return;
+      started = true;
       import('@/water/flight')
-        .then(({ mountFlight }) => mountFlight(el, () => cancelled))
+        .then(({ mountFlight, loadDrop }) => {
+          if (cancelled) return null;
+          stopLoading = loadDrop;
+          return mountFlight(el, () => cancelled);
+        })
         .then((h) => {
           if (!h) return;
           if (cancelled) {
@@ -48,26 +88,30 @@ export function FlightStage({ slab, sheet, tribs, cols, face }: { slab: string; 
             return;
           }
           handle = h;
+          if (h.engine.gl.isContextLost()) return lost();
+          h.engine.canvas.addEventListener('webglcontextlost', lost);
+          if (media.matches) plain();
           window.__flight = h;
           // The checks and the capture tools read the engine here on every page.
           window.__water = h as unknown as Window['__water'];
         })
         .catch((err) => {
+          if (cancelled) return;
           if (process.env.NODE_ENV !== 'production') console.warn(err);
-          document.documentElement.dataset.flight = 'off';
-          document.documentElement.removeAttribute('data-load');
+          plain();
         });
     };
-    const idle = window.requestIdleCallback ? window.requestIdleCallback(start, { timeout: 600 }) : window.setTimeout(start, 60);
+    media.addEventListener('change', sync);
+    const idle = window.requestIdleCallback ? window.requestIdleCallback(sync, { timeout: 600 }) : window.setTimeout(sync, 60);
     return () => {
       cancelled = true;
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else window.clearTimeout(idle);
-      handle?.destroy();
-      delete window.__flight;
-      delete window.__water;
-      delete document.documentElement.dataset.flight;
-      document.documentElement.removeAttribute('data-load');
+      media.removeEventListener('change', sync);
+      if (!handle) stopLoading?.();
+      dispose();
+      delete html.dataset.flight;
+      html.removeAttribute('data-load');
     };
   }, []);
 

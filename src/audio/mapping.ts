@@ -301,7 +301,7 @@ export function mixOf(sc: Scene, t: number): Mix {
   const shimmer: [number, number][] = [];
   for (let i = 0; i < 5; i++) {
     const pan = SHIMMER_AT[i];
-    const lit = sc.cam ? curtainsAt(bearingAt(sc.cam, sc.aspect, pan), sc.clock, sc.dawnAz) : 0;
+    const lit = sc.cam && sc.aurora > 0 ? curtainsAt(bearingAt(sc.cam, sc.aspect, pan), sc.clock, sc.dawnAz) : 0;
     shimmer.push([lit * sat(1 - (1 - sc.aurora) * (1 + 0.9 * i)), pan]);
   }
 

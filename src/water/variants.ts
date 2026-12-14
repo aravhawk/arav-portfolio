@@ -105,6 +105,16 @@ export function reachInView(cam: Basis, aspect: number, y0: number, y1: number):
   return cy > y1 ? cam.f[1] - side < 0 : cam.f[1] + side > 0;
 }
 
+/**
+ * At the lake's outlet the first island is still over 2,900 units away,
+ * beyond the block's 2,500-unit fade. Bring its secondary reflection,
+ * the cliff trails and the pool in together over the next reach. The
+ * river, its currents, lights and reflections run all the way through.
+ */
+export function approachAt(y: number): number {
+  return smooth(LAKE.y1 + 100, LAKE.y1 + 450, y);
+}
+
 /** Where the sheet, its water and what lies on it can be in the frame: the lake's own ground and water, from side to side of the world and beyond. */
 const LAKE_GROUND: Box = [
   [-60000, LAKE_Y[0], WATER_LOW],
@@ -141,12 +151,33 @@ export interface Tile {
   /** the share of the frame these pieces cover */
   area: number;
 }
+/** Where the subject can contribute, in framebuffer pixels, including the
+ * two pixels of padding from frameTiles. Works even when several tiles
+ * share a single program and a single full-screen draw. */
+export function tileBounds(tiles: Tile[], bit: number): Rect {
+  let x0 = Infinity, y0 = Infinity, x1 = 0, y1 = 0;
+  for (const tile of tiles) {
+    if (!(tile.mask & bit)) continue;
+    for (const [x, y, w, h] of tile.px) {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x + w);
+      y1 = Math.max(y1, y + h);
+    }
+  }
+  return x0 === Infinity ? [0, 0, 0, 0] : [x0, y0, x1, y1];
+}
+
 export function frameTiles(cam: Basis, aspect: number, need: number, nameBox: Box[] | null, w: number, h: number): Tile[] {
   const whole: Tile[] = [{ mask: need, px: [[0, 0, w, h]], area: 1 }];
   const parts: { bits: number; r: [number, number, number, number] }[] = [];
   const take = (bits: number, r: Rect | null) => {
     if (!bits) return;
     if (!r) return;
+    if (r[0] >= r[2] || r[1] >= r[3]) {
+      need &= ~bits;
+      return;
+    }
     // (In whole pixels, with a little room; a part that is nearly the frame is not cut out of it.)
     const x0 = Math.max(0, Math.floor(r[0] * w) - 2);
     const y0 = Math.max(0, Math.floor(r[1] * h) - 2);
@@ -252,6 +283,7 @@ export function passNeeds(cam: Basis, aspect: number, ice: IceParts, slab: boole
     if (ice.field) need |= F.FIELD;
     if (ice.field && ice.blocks) need |= F.NAME;
   }
+  if (approachAt(cam.pos[1]) === 0) return need;
   const lanes = stationsNear(cam.pos);
   for (const subject of subjects) {
     if (subject.visible) {
@@ -285,54 +317,32 @@ export function bits(mask: number): number {
   return n;
 }
 
-/** The subjects that are dear to carry where they are not seen: the lake's ice with all that stands on it, and the block. */
-const LAKE_BITS = F.ICE | F.NAME | F.FIELD;
-const DEAR = [LAKE_BITS, F.SLAB];
-/** How many subjects a mask carries, the lake's ice and what stands on it taken as one. */
-const subjectsIn = (mask: number) => bits(mask & ~LAKE_BITS) + (mask & LAKE_BITS ? 1 : 0);
-
-/** A stretch of the flight, and a variant of the pass that can draw every piece of every frame in it. */
-export interface Cover {
-  from: number;
-  to: number;
-  mask: number;
-}
 /**
- * The flight, cut into a few stretches that each have one variant of the pass able to draw all of it.
+ * Programs for a whole flight. Each must cover a screen tile, not the
+ * union of everything visible in a frame. The river bends back on itself,
+ * so adjacent stretches overlap. Derive the spans from the registry once
+ * instead of tracing hundreds of camera poses during each visit.
  *
- * A piece of a frame is drawn by a variant of its own, and there are some thirty of those along the flight, each a
- * fresh build for the driver on a first visit. These few are built before the picture is shown, so that every piece
- * of every frame has something that has drawn before to draw it, and the thirty can wait for the reader to stop.
- *
- * What a broader variant costs was measured (3456 by 2234, M4, a first build). A frame: five neighbouring stations
- * in one program cost 5 to 10 percent more than the frame's own variant, all eight of the river's with the sea 15 to
- * 75 percent more; the block costs 5 ms more wherever it is carried; the lake's ice 3 to 5 ms more, and with the
- * stations as well, three to eight times the frame. The wait behind the still: a program's first draw takes about
- * 0.15 s and 0.1 to 0.4 s more for each subject it carries, so five stretches of five subjects each took 4.9 s
- * where three stretches take 3.2. So a stretch takes in stations until it has `most` subjects (all of the river's
- * with the sea, as it stands: nine since the vault was laid in, where a limit of eight would have cut the lower river
- * in two and built a fourth program behind the still), and always ends where the lake's ice, or the block, has left
- * the frame.
- * @param needs what the whole frame needs (passNeeds) at evenly spaced positions down the scroll, in order
+ * The ground, water and sky can stand alone. The lake's ice and the
+ * island's block are expensive enough to keep in their own programs.
+ * The two lower stretches share the dam and vault. Carrying the columns
+ * through to the sea cost 3.5 ms a frame at the lattice on the M4.
  */
-export function coverFlight(needs: { s: number; need: number }[], most = 9): Cover[] {
-  const out: Cover[] = [];
-  let cur: Cover | null = null;
-  let last = 0;
-  for (const { s, need } of needs) {
-    const held: number = cur ? cur.mask : 0;
-    const gone: boolean = DEAR.some((d) => (held & d) !== 0 && (need & d) === 0);
-    if (cur && !gone && subjectsIn(held | need) <= most) {
-      cur.mask |= need;
-      cur.to = s;
-    } else {
-      // (A piece met between this position and the last may need something of both: where a dear subject has just
-      // left, the stretch behind takes in what has come; otherwise the new stretch begins with what was there.)
-      if (cur && gone) cur.mask |= need;
-      cur = { from: s, to: s, mask: gone ? need : need | last };
-      out.push(cur);
-    }
-    last = need;
-  }
-  return out;
+export function coverFlight(): number[] {
+  const start = (bit: number) => subjects.findIndex(subject => subject.bit === bit);
+  const span = (from: number, until?: number) =>
+    subjects.slice(from, until).reduce((mask, subject) => mask | subject.bit, 0);
+  return [
+    0,
+    F.ICE | F.NAME | F.FIELD,
+    span(0, start(F.SHARDS)),
+    span(start(F.CONF), start(F.LAT)),
+    span(start(F.DAM)) | F.SEA,
+  ];
+}
+
+/** The slab's four coverage samples are dearer than several other
+ * subjects together. Only carry it when a tile actually needs it. */
+export function programCost(mask: number) {
+  return bits(mask) + (mask & F.SLAB ? 4 : 0);
 }

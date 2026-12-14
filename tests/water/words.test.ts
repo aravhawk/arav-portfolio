@@ -1,7 +1,7 @@
 import { composed } from '@/water/registry';
 import { describe, expect, it } from 'vitest';
 import { basisOf, flightKeys, poseAt, projectPoint, type V3 } from '@/water/camera';
-import { type Cap, type Placed, NAV_CLEAR, isFan, layoutCaptions, layoutList, layoutStepped, streamAnchors } from '@/water/words';
+import { type Cap, type Placed, LIST_GAP, NAV_CLEAR, isFan, layoutCaptions, layoutList, layoutStepped, streamAnchors } from '@/water/words';
 import { COLS, colApex, colHeights } from '@/water/world';
 
 /**
@@ -26,7 +26,7 @@ const FRAMES: [number, number][] = [
 const widthOf = (name: string) => Math.ceil(name.length * 7.7);
 const H = 17;
 // (Each caption is a name and, beside it, what it counts.)
-const REPOS = ['T3 Code 9', 'Tokscale 3', 'XcodeBenchmark 1', 'OpenBridge 1', 'Kilo Code 1'];
+const REPOS = ['T3 Code 11', 'tonyStark 7', 'Tokscale 3', 'XcodeBenchmark 1', 'OpenBridge 1', 'Kilo Code 1'];
 const MODELS = ['qwen3.5-opus-4.6 9,473', 'llama4 7,365', 'gemma4 1,288', 'qwen3.6 198'];
 
 // The captions stand with their station's action: from a little before its composed frame to its leaving (see `build` in src/app/page.tsx).
@@ -78,7 +78,17 @@ function inView(points: V3[], names: string[], s: number, w: number, h: number, 
 }
 
 describe('captions never meet, across the scroll range', () => {
-  it('the five repositories (wide frames: on their streams; narrow frames: one list)', () => {
+  it('keeps the last live repository inside the reserved column as the list grows', () => {
+    const bottom = 706;
+    for (let n = 5; n <= streamAnchors().length; n++) {
+      const sizes = Array.from({ length: n }, () => ({ w: 125, h: H }));
+      const list = layoutList(sizes, 152, bottom);
+      expect(list[0].ly).toBe(bottom - n * H - (n - 1) * LIST_GAP);
+      expect(list[n - 1].ly + H).toBe(bottom);
+    }
+  });
+
+  it('places the repository labels on their streams or in the narrow list', () => {
     // (The first streams carry them, as on the page: one to a repository, in the order of their counts.)
     const points = streamAnchors().slice(0, REPOS.length);
     let seen = 0;

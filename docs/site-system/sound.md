@@ -101,21 +101,19 @@ browser itself said.
 
 ## Cost
 
-- The sound's code is two files, **33.5 kB gzipped** (the sound 27.0, a
-  shared piece 6.5), on every page that has a picture. It is asked for a
-  second after the page's `load` event, at an idle moment (`whenCalm`,
-  the one gate), or at the reader's first gesture if that comes sooner;
-  never in the first load, never before the largest paint, and never
-  for a muted reader until they turn it on. `scripts/sound-load.mts`
-  proves each.
-- The sound reads the world's plan (`src/water/registry.ts` and what it
-  imports), and that file carries the picture's shader text (61 kB
-  gzipped). On a page with a picture it is the picture's own and is
-  fetched for it anyway. On the one kind of page with none (a project
-  the world has no place for yet, the newsletter's answer pages) it
-  comes with the sound: 94.8 kB there. Taking the shader text out of
-  the plan is a change to `src/water` that this task was told to leave
-  alone; it was done once in 1bf59c7 and can be brought over.
+- A home visit fetched **31,899 bytes** of sound code in two files
+  (gzip level 9). It asks a second after `load`, in the first idle
+  moment (`whenCalm` in `src/lib/calm.ts`). A gesture can ask sooner.
+  The work index, project and newsletter checks fetched no sound files
+  at idle. A muted visit waits until the reader turns sound on.
+- The sound follows the plan through `src/water/registry.ts` and the
+  light through `lightAt` and `auroraAt`. The curtains keep the same
+  bearing for both of their appearances. Their cue needs neither a full
+  interpolation of the sky nor any GLSL. The test in
+  `tests/audio/picture.test.ts` checks the two appearances against the
+  full lighting calculation. Recheck the transfer with
+  `scripts/sound-load.mts` at idle, with `--muted` and with
+  `--muted --press`. A shader in the sound's files fails the check.
 - The audio service is warmed at idle (`enumerateDevices`, no prompt), so
   making the context at the first gesture does not hold the page.
 

@@ -22,11 +22,18 @@
 
 import { CLEAR_ICE, ICE_FIELD } from './ice';
 import { NAME_ICE } from './name';
+import { OPEN_WATER } from './water';
 import { BOX_HIT, DEEP_ICE_FEATURES, GLACIER_ICE, SEG_D, SHALLOWS, STATION_COMMON } from './stations';
 import { PANO, SHADE_AZ, WIND } from './terrain';
-import { customSubjects, subjects } from '../registry';
+import { type Subject, customSubjects, subjects } from '../registry';
+import { shaderSources } from './subjects';
 import { F_DEFINES } from '../variants';
 import { BASIN, DELTA, ISLAND, LAKE, LIP, lipY, OUTLET, SHARDS, STREAM, T2, TARN, TARN_BAY, TRIBS } from '../world';
+
+function sourceFor(pass: Subject['pass']) {
+  const subject = subjects.find(s => s.pass === pass);
+  return subject && shaderSources[subject.shader.source];
+}
 
 /** The water sits this far below the land, world units. */
 export const FLIGHT_FREEBOARD = 22;
@@ -156,8 +163,8 @@ uniform float uCapK;       // 0..1 how much the picture is calmed behind them
 
 uniform sampler2D uBedA;
 uniform sampler2D uBedB;
-uniform sampler2D uWave;   // h, v, gx, gy
-uniform sampler2D uVel;
+uniform sampler2D uWave;   // current.xy, gradient.xy
+uniform sampler2D uWaveState;
 uniform sampler2D uCurv;
 uniform sampler2D uGrain;
 uniform sampler2D uIceInclusions;
@@ -175,6 +182,7 @@ uniform float uIceH;
 // may draw the lake once the sheet has gone, or the valley while the lake is behind the eye.)
 uniform float uGlow;       // 0..1: how much of the lake's sheet is still there to glow under
 uniform float uMeltAct;
+uniform float uApproach;
 #ifdef F_ICE
 uniform float uIceOn;      // 0 once the whole sheet has melted: the field is not asked at all
 #else
@@ -561,6 +569,9 @@ vec3 ridgeImage(vec3 d, float clouds, float soft, float pond, bool onIce, vec3 i
     // (The hour says which faces the light finds: the ones the morning's low sun was baked on, the ones turned
     // from it, which a light from the other side finds, and, under a high sun, whatever lies open to the sky.)
     float foundD = uRange.x * m.r * smoothstep(0.015, 0.21, m.r) + uRange.y * m.g * m.g * 0.62 + uRange.z * m.g * (1.0 - smoothstep(0.02, 0.34, m.r)) * 0.8;
+    // The cloud's shade crosses the ridge and its reflection together.
+    float gust = sin(dot(d.xy, vec2(11.0, 4.7)) + el * 14.0 + uTime * 0.17);
+    foundD *= 1.0 + 0.032 * gust;
     vec3 day = S.key * 0.95 * foundD + S.amb * vec3(0.78, 0.93, 1.14) * (0.02 + 0.36 * m.g * m.g);
     // Before dawn: the sky's own light, and the first warmth on what faces it.
     // (And the faces the coming light will find first already hold a little of it: a range has its drawing before dawn too.)
@@ -757,7 +768,7 @@ vec3 iciclesOn(vec3 col, float along, float dz, float px, float reach);
 vec3 waterlineOn(vec3 col, float z, float g);
 vec3 snowOn(vec3 n, float lump);
 
-${subjects.find(s => s.pass === 'slab')?.shader?.source ?? "float gSlabSoft = 0.0;"}
+${sourceFor('slab') ?? "float gSlabSoft = 0.0;"}
 /* ---------- the bed ---------- */
 
 float bedShore;
@@ -1251,9 +1262,9 @@ vec3 cutFoot(vec3 col, vec2 pw, vec3 dir, vec2 slope, float foot, float k) {
 }
 
 #endif
-${subjects.find(s => s.pass === 'confluence')?.shader?.source ?? ''}
+${sourceFor('confluence') ?? ''}
 #if defined(F_POOL)
-${subjects.find(s => s.pass === 'pool')?.shader?.source ?? ''}
+${sourceFor('pool') ?? ''}
 #else
 // (No pool in this variant of the pass: nowhere is inside its reach.)
 #define poolAt(p) 0.0
@@ -1281,17 +1292,17 @@ const vec3 PONDK = vec3(1.3, 1.0, 0.3);
 // The ice field where the eye's ray crosses the top of the sheet: how far inside an opening this water is seen.
 float gIceF = 1e3;
 
+${OPEN_WATER}
+
 vec3 waterColor(vec2 pw, vec4 bw, vec3 dir, float foot, float footL, float iceShade, float slabOn) {
   vec3 L = keyDir();
   vec2 LXY = uBearings.zw;
   vec2 suv = simUv(pw);
-  // The simulation covers a window of the world: outside it the surface is
-  // the drawn ripples alone.
-  float inSim = smoothstep(0.0, 0.03, suv.y) * (1.0 - smoothstep(0.97, 1.0, suv.y)) * step(0.0, suv.x) * step(suv.x, 1.0);
+  float inSim = simWeight(suv);
   vec4 wv = textureLod(uWave, suv, 0.0) * inSim;
   vec3 fl = textureLod(uBedB, bedUv(pw), 0.0).rgb;
   vec2 flow = (fl.rg - 0.5019608) * 2.0;
-  vec2 vel = flow * uFlowSpeed + textureLod(uVel, suv, 0.0).rg * 0.7 * inSim;
+  vec2 vel = flow * uFlowSpeed + wv.rg * 0.7;
   float open = smoothstep(36.0, 150.0, -bw.r);
 
   float ph0 = fract(uTime * 0.19);
@@ -1327,9 +1338,12 @@ vec3 waterColor(vec2 pw, vec4 bw, vec3 dir, float foot, float footL, float iceSh
   vec2 swell = (K1 * cos(s1) + K2 * cos(s2) * 0.8) * 2.2 * open * (1.0 - smoothstep(40.0, 160.0, footL));
 
   vec2 slope = wv.ba * 9.0 + dgrad + swell;
+  float offshore = 1.0 - inSim * (1.0 - smoothstep(8.0, 55.0, footL));
+  if (offshore > 0.0) slope += longSwell(pw, dir.xy, footL) * (0.00135 * offshore * open);
+  slope += gWake * mix(0.2, 1.0, offshore);
   // (In the basin the waves run in on the block.)
 #ifdef F_SLAB
-  if (slabOn > 0.0) slope = blockSwell(pw, slope);
+  if (slabOn > 0.0) slope = mix(slope, blockSwell(pw, slope), slabOn);
 #endif
   // (The clear pool is measuring-still: what lies on its bed is read.)
   slope *= 1.0 - 0.72 * poolAt(pw);
@@ -1681,7 +1695,7 @@ vec3 waterColor(vec2 pw, vec4 bw, vec3 dir, float foot, float footL, float iceSh
       float sl2 = textureLod(uDetail, vec2(lbS.x / 190.0 - 0.017 * uTime + 0.4, lbS.y / 17.0 + 0.06 * uTime + 0.7), lodFor(footL, 17.0, 512.0)).r;
       float faceR = clamp(0.5 + (sl1 - 0.5) * 3.2 + (sl2 - 0.5) * 2.2, 0.0, 1.0);
       float farS = smoothstep(0.0, uSlabSize.y * 1.2, tS);
-      float keepS = mix(1.0, smoothstep(0.34 + 0.2 * farS, 0.44 + 0.2 * farS, faceR), 0.35 + 0.65 * farS);
+      float keepS = slabOn * mix(1.0, smoothstep(0.34 + 0.2 * farS, 0.44 + 0.2 * farS, faceR), 0.35 + 0.65 * farS);
       refl = mix(refl, scS.rgb * (0.5 + 0.3 * faceR), scS.a * keepS);
       fres = max(fres, 0.3 * scS.a * keepS);
     }
@@ -1769,7 +1783,7 @@ vec3 waterColor(vec2 pw, vec4 bw, vec3 dir, float foot, float footL, float iceSh
 #ifdef SEA
   // The delta, late in the day. The sun is low and ahead, so each bar lays a long shade on the water behind it and
   // the channels away from the light are deep teal; only where a channel crosses the sun's bearing does it burn.
-  float dlt = pw.y > ${(DELTA.apex.y - 260).toFixed(1)} ? smoothstep(${(DELTA.apex.y - 260).toFixed(1)}, ${(DELTA.y + 120).toFixed(1)}, pw.y) * (1.0 - uNight) : 0.0;
+  float dlt = uSea.x > 0.0 && pw.y > ${(DELTA.apex.y - 260).toFixed(1)} ? smoothstep(${(DELTA.apex.y - 260).toFixed(1)}, ${(DELTA.y + 120).toFixed(1)}, pw.y) * (1.0 - uNight) * uSea.x : 0.0;
   float longShade = shade;
   if (dlt > 0.0) {
     // (Two looks toward the sun: a bank a long way off still shades this water.)
@@ -1952,11 +1966,11 @@ vec3 waterColor(vec2 pw, vec4 bw, vec3 dir, float foot, float footL, float iceSh
   }
 #if defined(F_CONF)
   // The confluence: seven trails of paler meltwater along the cliff's foot, and a boil under each fall.
-  if (pw.x > 700.0 && pw.x < 2500.0 && pw.y > ${(lipY(LIP.x0) - 900).toFixed(1)} && pw.y < ${(lipY(700) + 40).toFixed(1)}) col = confRiver(col, pw, footL, df.r, dw2.r, shade);
+  if (pw.x > 700.0 && pw.x < 2500.0 && pw.y > ${(lipY(LIP.x0) - 900).toFixed(1)} && pw.y < ${(lipY(700) + 40).toFixed(1)}) col = mix(col, confRiver(col, pw, footL, df.r, dw2.r, shade), uApproach);
 #endif
 #if defined(F_SLAB)
   // White water where the basin's waves strike the block and the shores round it.
-  if (slabOn > 0.0) col = blockWater(col, pw, bw.r, df.r, dw2.r, abs(wv.r) * 30.0 + length(wv.ba) * 40.0);
+  if (slabOn > 0.0) col = mix(col, blockWater(col, pw, bw.r, df.r, dw2.r, abs(textureLod(uWaveState, suv, 0.0).r) * inSim * 30.0 + length(wv.ba) * 40.0), slabOn);
 #endif
 #if defined(F_POOL)
   // The pool's own surface: the sky lies on its far side, and a shelf of ice stands out over it all round.
@@ -2138,7 +2152,7 @@ vec3 seaColor(vec2 pw, vec3 dir, float t, float footL) {
   float fine = 1.0 - smoothstep(0.05, 0.16, px);
   float broad = 1.0 - smoothstep(0.16, 0.5, px);
   float calm = (1.0 / (1.0 + dist * 0.07)) * (1.0 - 0.55 * lee);
-  // (At rest there are ripples only near the eye, and they are gentle: further out the water is glass.)
+  // Short crests settle in the lee. Longer waves carry on out to sea.
   calm *= mix(1.0, 0.8 * exp(-dist * dist / 42.0), still);
   float tt = uTime * 0.32;
   vec2 qa = q * 1.7 + vec2(tt, 0.3 * tt);
@@ -2165,9 +2179,19 @@ vec3 seaColor(vec2 pw, vec3 dir, float t, float footL) {
     vec2 qp = q * vec2(0.085, 0.16) + vec2(0.006, -0.011) * uTime;
     paw = smoothstep(0.46, 0.76, 0.65 * n2(qp) + 0.35 * n2(qp * 2.7 + 3.1)) * exp(-dist * dist / 9000.0) * (1.0 - smoothstep(0.03, 0.12, px)) * (1.0 - 0.62 * lee) * still;
   }
-  // (A touch on the water is the simulation's: its rings cross the sea too.)
   vec2 suv = simUv(pw);
-  if (suv.y > 0.0 && suv.y < 1.0 && suv.x > 0.0 && suv.x < 1.0) g -= textureLod(uWave, suv, 0.0).ba * 7.0 * smoothstep(0.0, 0.03, suv.y) * (1.0 - smoothstep(0.97, 1.0, suv.y)) * smoothstep(0.0, 0.03, suv.x) * (1.0 - smoothstep(0.97, 1.0, suv.x));
+  float local = simWeight(suv);
+  if (local > 0.0) g -= textureLod(uWave, suv, 0.0).ba * (7.0 * local);
+  float farWater = smoothstep(5.0, 34.0, dist);
+  vec2 swell = longSwell(pw, dir.xy, footL);
+  float exposure = 1.0 - 0.8 * lee;
+  g -= swell * ((0.00015 + 0.00125 * farWater) * exposure);
+  heave += dot(swell, uBearings.xy) * 0.105 * farWater * exposure;
+  if (uWakeCount > 0) {
+    vec2 wake = gWake * exposure;
+    g -= wake * (1.0 - 0.77 * local);
+    heave += dot(wake, uBearings.zw) * 12.0;
+  }
   vec3 n = normalize(vec3(g, 1.0));
   vec3 r = reflect(dir, n);
   // (By day a sea is darker than the sky it meets: its waves turn the mirror up, past the pale air at the horizon to the blue above it.)
@@ -2360,29 +2384,29 @@ float gNmCov = 0.0;
 #endif
 ${SHALLOWS}
 #ifdef F_COLS
-${subjects.find(s => s.pass === 'columns')?.shader?.source ?? ''}
+${sourceFor('columns') ?? ''}
 #endif
 #if defined(F_DAM) || defined(F_LAT) || defined(F_CANYON)
 ${BOX_HIT}
 #endif
 #ifdef F_DAM
-${subjects.find(s => s.pass === 'dam')?.shader?.source ?? ''}
+${sourceFor('dam') ?? ''}
 #endif
 #if defined(F_LAT) || defined(F_CANYON)
 ${SEG_D}
 #endif
 #ifdef F_LAT
-${subjects.find(s => s.pass === 'lattice')?.shader?.source ?? ''}
+${sourceFor('lattice') ?? ''}
 #endif
 #ifdef F_CANYON
-${subjects.find(s => s.pass === 'canyon')?.shader?.source ?? ''}
+${sourceFor('canyon') ?? ''}
 #endif
 #ifdef F_SHARDS
-${subjects.find(s => s.pass === 'shards')?.shader?.source ?? ''}
+${sourceFor('shards') ?? ''}
 #endif
 
 ${customSubjects.map(s => `#ifdef ${s.define}
-${s.shader.source}
+${shaderSources[s.shader.source]}
 #endif`).join('\n')}
 void main() {
   skyKey();
@@ -2422,14 +2446,13 @@ void main() {
     // Four rays to a pixel find how much of it the block covers (its edges
     // are geometry, so they are smoothed by counting). The ice itself is
     // worked out once for each face the pixel sees: one, or two at an arris.
-    vec3 uvA = vec3(0.0);
-    vec3 uvB = vec3(0.0);
     vec3 rdA = dir;
-    vec3 rdB = dir;
-    vec4 firstSample = vec4(0.0);
-    bool firstShaded = false;
-    vec4 hA = vec4(0.0); // face, distance, thickness, how many rays
-    vec4 hB = vec4(0.0);
+    vec4 scA = vec4(0.0);
+    vec4 scB = vec4(0.0);
+    float firstFace = -1.0;
+    float firstT = 0.0;
+    float hitsA = 0.0;
+    float hitsB = 0.0;
     for (int i = 0; i < 4; i++) {
       vec2 j = vec2(i == 0 || i == 3 ? 0.125 : -0.125, i < 2 ? 0.375 : -0.375);
       if (i == 1 || i == 3) j = j.yx;
@@ -2439,36 +2462,27 @@ void main() {
       float t = slabHit(uCamPos, rd, suv, face);
       if (t > 0.0) {
         slabT = min(slabT, t);
-        if (hA.w < 0.5 || face == hA.x) {
-          if (hA.w < 0.5) { uvA = suv; rdA = rd; hA.xyz = vec3(face, t, gSlabThick); }
-          hA.w += 1.0;
-          if (i == 0) {
-            firstSample = slabColor(suv,face,t,rd);
-            firstShaded = true;
-            // All four subpixel rays fit inside the same flat face. Its
-            // wear mask is sampled once per face in either path.
-            if (gSlabMargin > 2.0) { hA.w = 4.0; break; }
-          }
-        } else {
-          if (hB.w < 0.5) { uvB = suv; rdB = rd; hB.xyz = vec3(face, t, gSlabThick); }
-          hB.w += 1.0;
+        // Shade on the first hit of each face. This leaves one call
+        // site for the driver to inline and still samples both faces.
+        bool a = hitsA == 0.0 || face == firstFace;
+        if ((a ? hitsA : hitsB) == 0.0) {
+          vec4 sc = slabColor(suv, face, t, rd);
+          if (a) {
+            scA = sc;
+            rdA = rd;
+            firstT = t;
+            firstFace = face;
+            if (i == 0 && gSlabMargin > 2.0) { hitsA = 4.0; break; }
+          } else scB = sc;
         }
+        if (a) hitsA += 1.0;
+        else hitsB += 1.0;
       }
     }
-    if (hA.w > 0.5) {
-      gSlabThick = hA.z;
-      vec4 sc = firstShaded ? firstSample : slabColor(uvA, hA.x, hA.y, rdA);
-      slabCov += 0.25 * hA.w * sc.a;
-      slabCol += sc.rgb * 0.25 * hA.w * sc.a;
-    }
-    if (hB.w > 0.5) {
-      gSlabThick = hB.z;
-      vec4 sc = slabColor(uvB, hB.x, hB.y, rdB);
-      slabCov += 0.25 * hB.w * sc.a;
-      slabCol += sc.rgb * 0.25 * hB.w * sc.a;
-    }
+    slabCov = 0.25 * (hitsA * scA.a + hitsB * scB.a);
+    slabCol = scA.rgb * 0.25 * hitsA * scA.a + scB.rgb * 0.25 * hitsB * scB.a;
     // Its foot is below the land: where the island's top lies between the eye and the block, the island hides it.
-    if (slabCov > 0.0 && uCamPos.z + rdA.z * hA.y < 0.0 && rdA.z < -1e-4) {
+    if (slabCov > 0.0 && uCamPos.z + rdA.z * firstT < 0.0 && rdA.z < -1e-4) {
       float t0 = uCamPos.z / -rdA.z;
       float sdI = bedAt(uCamPos.xy + rdA.xy * t0).r;
       float aaI = 0.75 * t0 * uPxAng / max(-rdA.z, 0.05);
@@ -2477,7 +2491,7 @@ void main() {
     if (slabCov > 0.0) slabCol /= slabCov;
     // Far down the valley it is lost in the air: nothing stands behind the name.
     // (From the statement's frame it is not there at all: the valley's air has it.)
-    slabCov *= 1.0 - smoothstep(2000.0, slabFadeEnd, slabT);
+    slabCov *= uApproach * (1.0 - smoothstep(2000.0, slabFadeEnd, slabT));
     // (And it stands in the valley's air like everything else at its distance: the hour's haze lies in front of it,
     // and the hour's mist, so far off it comes out of the air and is never a pale ghost of itself on a clear horizon.)
     if (slabCov > 0.0) {
@@ -2596,7 +2610,7 @@ void main() {
       float dd = dot(ds, ds);
       float reach = uSlabSize.x * 4.0;
       if (dd < reach * reach) {
-        slabOn = 1.0;
+        slabOn = uApproach;
         // Only the land and its grounded shelf use the block's shadow.
         if (sd0 > -aa) {
           vec3 L = keyDir();
@@ -2623,7 +2637,8 @@ void main() {
         // The screen throws its light forward onto what lies before it.
         vec3 toP = vec3(ds, -uSlabSize.y * 0.5);
         float facing = max(dot(normalize(toP.xy + 1e-4), uSlabDir.xy), 0.0);
-        slabLight = uSlabTint.rgb * facing * 9000.0 / (dd + 9000.0) * mix(0.05, 0.42, uNight);
+        slabShade = mix(1.0, slabShade, slabOn);
+        slabLight = uSlabTint.rgb * slabOn * facing * 9000.0 / (dd + 9000.0) * mix(0.05, 0.42, uNight);
       }
     }
 
@@ -2640,7 +2655,7 @@ void main() {
     if (gFieldG != 0.0) col *= mix(vec3(1.0), mix(vec3(0.74, 0.83, 0.96), vec3(1.06, 1.04, 1.0), smoothstep(0.1, -0.05, gFieldG)), (1.0 - uNight) * smoothstep(0.0, 0.03, abs(gFieldG)));
 #endif
 #ifdef SEA
-    if (aLand > 0.0 && p.y > ${(DELTA.apex.y - 200).toFixed(1)} && sd0 < 100.0) col = deltaBar(col, p.y, sd0, b0.ba) * 1.0;
+    if (uSea.x > 0.0 && aLand > 0.0 && p.y > ${(DELTA.apex.y - 200).toFixed(1)} && sd0 < 100.0) col = mix(col, deltaBar(col, p.y, sd0, b0.ba), uSea.x);
 #endif
     // The island is ice-bound: a shelf of old blue ice stands round its shore, glazed, and before dawn it holds
     // the sky's light and the block's, so the island is never a dark shape on bright water.
@@ -2674,6 +2689,7 @@ void main() {
         cut += wall * aWall;
       }
       if (aWall < 1.0) {
+        if (uWakeCount > 0) gWake = wakeSlope(pw);
 #ifdef SEA
         // Past the delta's front the water is the open sea.
         float seaK = seaAt(pw, bw.r);
@@ -2685,7 +2701,7 @@ void main() {
           gSea = seaK * (1.0 - aWall) * (1.0 - aLand);
         }
         // (By day the shallows along the coast stand in the same clear air as the deep beside them.)
-        gSea = max(gSea, smoothstep(${(DELTA.sea - 300).toFixed(1)}, ${(DELTA.sea + 300).toFixed(1)}, pw.y) * (1.0 - gDusk) * (1.0 - uNight) * (1.0 - aWall) * (1.0 - aLand));
+        gSea = max(gSea, uSea.x * smoothstep(${(DELTA.sea - 300).toFixed(1)}, ${(DELTA.sea + 300).toFixed(1)}, pw.y) * (1.0 - gDusk) * (1.0 - uNight) * (1.0 - aWall) * (1.0 - aLand));
         cut += wc * (1.0 - aWall);
 #elif defined(DBG_NO_WATER)
         cut += vec3(0.05, 0.2, 0.3) * (1.0 - aWall);
@@ -2846,19 +2862,20 @@ void main() {
       vec3 n;
       float tF;
       float t = shardHit(uCamPos, dir, s, turn, n, tF);
-      if (t > 0.0 && (tw < 0.0 || t < tw)) {
-        col = shardColor(uCamPos, dir, t, tF, n, s, glow);
-      } else if (onTarn > 0.0) {
-        // Its mirror image in the still water: clean, until a ring crosses it.
-        // (Clean at the shard's foot, bent by the tarn's slow swell further out, and broken where a ring crosses it.)
-        vec3 rd2 = reflect(dir, normalize(vec3(-rings.xy * 9.0 - tarnSwell(pwp.xy), 1.0)));
-        float t2 = shardHit(pwp, rd2, s, turn, n, tF);
-        if (t2 > 0.0) {
-          gSlabSoft = 1.0;
-          vec3 mc = shardColor(pwp, rd2, t2, tF, n, s, glow);
-          gSlabSoft = 0.0;
+      bool direct = t > 0.0 && (tw < 0.0 || t < tw);
+      vec3 ray = dir;
+      if (!direct) {
+        ray = reflect(dir, normalize(vec3(-rings.xy * 9.0 - tarnSwell(pwp.xy) - gWake, 1.0)));
+        t = onTarn > 0.0 ? shardHit(pwp, ray, s, turn, n, tF) : -1.0;
+      }
+      if (t > 0.0) {
+        gSlabSoft = direct ? 0.0 : 1.0;
+        vec3 mc = shardColor(direct ? uCamPos : pwp, ray, t, tF, n, s, glow);
+        gSlabSoft = 0.0;
+        if (direct) col = mc;
+        else {
           float cosw = clamp(-dir.z, 0.0, 1.0);
-          float mir = mix(0.9, 0.6, smoothstep(0.1, 0.6, cosw)) * (1.0 - smoothstep(0.0, s.z * 1.6, t2) * 0.35);
+          float mir = mix(0.9, 0.6, smoothstep(0.1, 0.6, cosw)) * (1.0 - smoothstep(0.0, s.z * 1.6, t) * 0.35);
           col = mix(col, mc * 0.86, mir * onTarn);
         }
       }

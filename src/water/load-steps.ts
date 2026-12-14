@@ -2,7 +2,7 @@
  * What a visit to the home page waits for before its picture is live, as the reader is told it: the steps the
  * flight really takes behind its still (`prepare` and `mountFlight` in flight.ts), in order, each with the words
  * it is named by and what it was measured to take on a first visit (ms, an Apple M4, a 1440 by 900 window:
- * `.tools/out/l1/REPORT.md` of the L1 task). A step's measure sets how much of the blue hour lifts
+ * `scripts/flight-benchmark.mts`, cold driver cache). A step's measure sets how much of the blue hour lifts
  * when it is done (page.tsx, `.fl-load` and the grade in flight.css; load.ts).
  *
  * This file is in the page's first script, so it holds no more than the table and the few lines that arm the
@@ -10,19 +10,21 @@
  */
 
 export const LOAD_STEPS = [
-  { id: 'fetch', says: 'Fetching the flight', ms: 350 },
-  { id: 'shaders', says: 'Compiling shaders', ms: 550 },
-  { id: 'bake', says: 'Baking snow and ranges', ms: 600 },
-  { id: 'build', says: 'Building the river', ms: 4200 },
-  { id: 'bed', says: 'Carving the riverbed', ms: 280 },
-  { id: 'name', says: 'Cutting the name', ms: 140 },
-  { id: 'first', says: 'Drawing the first frame', ms: 120 },
+  { id: 'fetch', says: 'Fetching the flight', ms: 120 },
+  { id: 'shaders', says: 'Compiling shaders', ms: 330 },
+  { id: 'bake', says: 'Baking snow and ranges', ms: 560 },
+  { id: 'build', says: 'Building the river', ms: 3000 },
+  { id: 'bed', says: 'Carving the riverbed', ms: 25 },
+  { id: 'name', says: 'Cutting the name', ms: 40 },
+  { id: 'first', says: 'Drawing the first frame', ms: 160 },
 ] as const;
 
 export type LoadId = (typeof LOAD_STEPS)[number]['id'];
 
 /** Where the page remembers that this browser's driver has built the flight's programs before. */
 export const LOAD_KEY = 'fl-built';
+/** Match the media queries that hide the flight canvas in flight.css. */
+export const PLAIN_VIEW = 'print, (forced-colors: active)';
 
 /**
  * Arm the sequence: self-contained, so it can be written into the page as text and run before the first paint.

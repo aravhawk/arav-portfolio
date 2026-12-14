@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { mdxComponents } from '@/components/blog/MDXComponents';
 import { CONTACT } from '@/content/projects';
+import { mailScheme } from '../../scripts/lib/mail-scheme.mts';
 
 /**
  * The site carries no email address (the owner's decision, 21 November 2026:
@@ -23,8 +24,6 @@ const AT = String.fromCharCode(64);
 /** His own address, and any address at a mail host or at one of his domains. */
 const HIS = ['arav', 'hawk', AT, 'g', 'mail', '.com'].join('');
 const ANY = new RegExp(`[A-Za-z0-9._%+-]+${AT}(?:g(?:oogle)?mail|outlook|hotmail|live|icloud|me|proton(?:mail)?|pm|yahoo|hey|fastmail|arav|aravjain|infiniflop|infiniview)\\.[a-z]{2,}`, 'i');
-/** The scheme that opens a mail program. */
-const SCHEME = new RegExp(['mail', 'to', ':'].join(''), 'i');
 
 /** Every tracked text file of what the site is built from or says about itself. (`blog-editor/` is the owner's own tool, built apart from the site, and `docs/redesign-v4/` is the record of the earlier builds: neither ships.) */
 const files = execFileSync('git', ['ls-files', '-z', 'src', 'public', 'content', 'scripts', 'tests', 'docs/site-system', 'package.json', 'next.config.ts', 'AGENTS.md'], { cwd: ROOT, encoding: 'utf8' })
@@ -49,6 +48,15 @@ describe('no email address anywhere in the site', () => {
     expect(link({ href: 'https://example.com', children: 'a page' }).type).toBe('a');
   });
 
+  it('finds literal and encoded links, including after a protocol allowlist', () => {
+    const name = ['mail', 'to'].join('');
+    const list = ['https?', name, 'tel'].join('|');
+    expect(list).not.toMatch(mailScheme);
+    for (const separator of [':', '%3A', '&#58;', '&#x3a;', '&colon;', '\\u003a', '\\x3a']) {
+      expect(list + ' ' + name.toUpperCase() + separator + 'recipient').toMatch(mailScheme);
+    }
+  });
+
   it('there are files to search', () => {
     expect(files.length).toBeGreaterThan(150);
     expect(files).toContain('src/content/projects.ts');
@@ -62,7 +70,7 @@ describe('no email address anywhere in the site', () => {
       if (text.includes(HIS)) found.push(`${f}: his address`);
       const any = text.match(ANY);
       if (any) found.push(`${f}: an address at ${any[0].split(AT)[1]}`);
-      if (SCHEME.test(text)) found.push(`${f}: the mail scheme`);
+      if (mailScheme.test(text)) found.push(`${f}: the mail scheme`);
     }
     expect(found).toEqual([]);
   });

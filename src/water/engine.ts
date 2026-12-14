@@ -4,17 +4,16 @@
  * the one engine there is; this is the part of it that knows nothing of a
  * camera.
  *
- * Rules it keeps (see docs/redesign-v4/perf.md):
+ * Rules it keeps (see docs/site-system/performance.md):
  *  - The canvas always renders at full device pixel ratio (capped at 2).
- *    Quality is stepped in discrete tiers that change simulation resolution,
- *    solver iterations and sample counts. It never renders soft.
- *  - It does not own a frame loop. The page's single RAF calls `tick`.
+ *    The device tier sets the simulation grid and texture sizes.
+ *  - It does not own a frame loop. The page calls the flight once per frame.
  *  - No React state, no layout reads: the caller passes scroll and size in.
  */
 
 import type { BedData } from './bed';
 import { type GL, type Program, type Target, Swap, bindTex, bindTriangle, compile, drawTo, freeTarget, makeTarget, makeTexture } from './gl';
-import { BED_A, BED_B, DETAIL, DETAIL_CURV, GRAIN, ICE_AT, SD_BLUR, SNOW, VEL_ADVECT, VEL_DIV, VEL_PRESSURE, VEL_PROJECT, WAVE, WAVE_GRAD } from './shaders/sim';
+import { BED_A, BED_B, DETAIL, DETAIL_CURV, GRAIN, ICE_AT, SD_BLUR, SNOW, WAVE, WAVE_GRAD } from './shaders/sim';
 
 export interface Palette {
   land: [number, number, number];
@@ -101,15 +100,14 @@ export interface EngineOpts {
 
 interface Tier {
   simDiv: number;
-  jacobi: number;
   quality: number;
 }
 
 export const TIERS: Tier[] = [
-  { simDiv: 3, jacobi: 12, quality: 2 },
-  { simDiv: 4, jacobi: 8, quality: 1 },
-  { simDiv: 5, jacobi: 5, quality: 1 },
-  { simDiv: 6, jacobi: 3, quality: 0 },
+  { simDiv: 3, quality: 2 },
+  { simDiv: 4, quality: 1 },
+  { simDiv: 5, quality: 1 },
+  { simDiv: 6, quality: 0 },
 ];
 
 export class WaterEngine {
@@ -126,14 +124,14 @@ export class WaterEngine {
   protected bedB: Target | null = null;
   protected bedMeta = { w: 1, h: 1, div: 4 };
   protected iceTex: Target | null = null;
-  protected iceMeta: IceInput | null = null;
-  /** The letters' own box inside their raster: centre x, y and half size, as shares of it. */
+  protected iceMeta: Pick<IceInput, 'minSd'> | null = null;
+  /** The plates' box in the lake: centre x, y and half size relative to iceRect. */
   protected iceBox = [0.5, 0.5, 0.5, 0.5];
   protected heat: Swap;
   protected ready = false;
   protected wave: Swap | null = null;
   protected waveOut: Target | null = null;
-  protected vel: Swap | null = null;
+  private readonly singleChannel: boolean;
   /** The ice field at each cell of the simulation's window (ICE_AT), and what it was last worked out for. */
   protected iceAt: Target | null = null;
   private iceAtKey = '';
@@ -209,6 +207,7 @@ export class WaterEngine {
     this.gl = gl;
     this.maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     this.hf = gl.HALF_FLOAT;
+    this.singleChannel = !!cbf;
     this.theme = this.themeTarget = opts.theme;
     this.still = opts.still;
     if (opts.coarse) this.tier = 1;
@@ -217,7 +216,11 @@ export class WaterEngine {
     gl.disable(gl.BLEND);
     bindTriangle(gl);
 
-    this.heat = new Swap(gl, 256, 192, this.f16());
+    // Validate all attachment formats before any shaders enter the
+    // driver's queue. No synchronous framebuffer checks between draws.
+    this.heat = new Swap(gl, 256, 192, this.scalar());
+    freeTarget(gl, makeTarget(gl, 1, 1, this.f16()));
+    freeTarget(gl, makeTarget(gl, 1, 1, { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE }));
   }
 
   /**
@@ -243,10 +246,6 @@ export class WaterEngine {
       wave: WAVE,
       iceAt: ICE_AT,
       waveGrad: WAVE_GRAD,
-      velAdvect: VEL_ADVECT,
-      velDiv: VEL_DIV,
-      velPressure: VEL_PRESSURE,
-      velProject: VEL_PROJECT,
       detail: DETAIL,
       detailCurv: DETAIL_CURV,
       grain: GRAIN,
@@ -271,17 +270,26 @@ export class WaterEngine {
     this.snow = makeTarget(gl, 512, 512, { ...this.f16(), wrap: gl.REPEAT });
     gl.useProgram(this.p.snow.prog);
     drawTo(gl, this.snow);
-    for (const t of [this.detail, this.grain]) {
-      gl.bindTexture(gl.TEXTURE_2D, t.tex);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    }
+    for (const t of [this.detail, this.grain]) this.filterGround(t);
     this.ready = true;
+  }
+
+  protected filterGround(t: Target) {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   }
 
   protected f16() {
     const gl = this.gl;
     return { internal: gl.RGBA16F, format: gl.RGBA, type: this.hf };
+  }
+
+  /** EXT_color_buffer_half_float alone only guarantees RGBA16F. */
+  protected scalar() {
+    const gl = this.gl;
+    return this.singleChannel ? { internal: gl.R16F, format: gl.RED, type: this.hf } : this.f16();
   }
 
   /* ---------- inputs ---------- */
@@ -295,24 +303,24 @@ export class WaterEngine {
       filter: gl.NEAREST,
       data: bed.sd,
     });
+    freeTarget(gl, this.bedA);
+    freeTarget(gl, this.bedB);
+    this.bedA = makeTarget(gl, bed.w, bed.h, this.f16());
+    gl.useProgram(this.p.bedA.prog);
+    bindTex(gl, 0, sdTex, this.p.bedA.u.uSd);
+    gl.uniform1f(this.p.bedA.u.uSoft, 1 / bed.div);
+    drawTo(gl, this.bedA);
+    gl.deleteTexture(sdTex);
     const flowTex = makeTexture(gl, bed.w, bed.h, {
       internal: gl.RGBA8,
       format: gl.RGBA,
       type: gl.UNSIGNED_BYTE,
       data: new Uint8Array(bed.flow.buffer, bed.flow.byteOffset, bed.flow.byteLength),
     });
-    freeTarget(gl, this.bedA);
-    freeTarget(gl, this.bedB);
-    this.bedA = makeTarget(gl, bed.w, bed.h, this.f16());
     this.bedB = makeTarget(gl, bed.w, bed.h, { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE });
-    gl.useProgram(this.p.bedA.prog);
-    bindTex(gl, 0, sdTex, this.p.bedA.u.uSd);
-    gl.uniform1f(this.p.bedA.u.uSoft, 1 / bed.div);
-    drawTo(gl, this.bedA);
     gl.useProgram(this.p.bedB.prog);
     bindTex(gl, 0, flowTex, this.p.bedB.u.uRaw);
     drawTo(gl, this.bedB);
-    gl.deleteTexture(sdTex);
     gl.deleteTexture(flowTex);
     this.bedMeta = { w: bed.w, h: bed.h, div: bed.div };
     this.iceAtKey = '';
@@ -323,24 +331,11 @@ export class WaterEngine {
     const gl = this.gl;
     freeTarget(gl, this.iceTex);
     this.iceTex = null;
-    this.iceMeta = ice;
+    this.iceMeta = ice && { minSd: ice.minSd };
     this.iceSerial++;
     if (!ice) return;
-    // Where the letters themselves lie in the raster (it is padded): the
-    // pool they melt into is shaped on this box.
-    let x0 = ice.w, y0 = ice.h, x1 = 0, y1 = 0;
-    for (let y = 0; y < ice.h; y += 2) {
-      const row = y * ice.w;
-      for (let x = 0; x < ice.w; x += 2) {
-        if (ice.sd[row + x] < 0) {
-          if (x < x0) x0 = x;
-          if (x > x1) x1 = x;
-          if (y < y0) y0 = y;
-          if (y > y1) y1 = y;
-        }
-      }
-    }
-    if (x1 > x0 && y1 > y0) this.iceBox = [(x0 + x1) / 2 / ice.w, (y0 + y1) / 2 / ice.h, (x1 - x0) / 2 / ice.w, (y1 - y0) / 2 / ice.h];
+    // The opening's pool uses the laid-out plates (setNameRect). A
+    // scene band has no letters. Neither needs a second atlas scan.
     const sdTex = makeTexture(gl, ice.w, ice.h, {
       internal: gl.R32F,
       format: gl.RED,
@@ -349,7 +344,7 @@ export class WaterEngine {
       data: ice.sd,
     });
     // Letters need cleaner normals than banks do: smooth the field first.
-    const soft = makeTarget(gl, ice.w, ice.h, { ...this.f16(), filter: gl.NEAREST });
+    const soft = makeTarget(gl, ice.w, ice.h, { ...this.scalar(), filter: gl.NEAREST });
     gl.useProgram(this.p.sdBlur.prog);
     bindTex(gl, 0, sdTex, this.p.sdBlur.u.uSd);
     drawTo(gl, soft);
@@ -421,16 +416,13 @@ export class WaterEngine {
     this.simW = w;
     this.simH = h;
     this.wave?.free(gl);
-    this.vel?.free(gl);
     freeTarget(gl, this.waveOut);
     freeTarget(gl, this.iceAt);
     const o = { ...this.f16(), filter: gl.LINEAR };
-    this.iceAt = makeTarget(gl, w, h, { ...this.f16(), filter: gl.NEAREST });
+    this.iceAt = makeTarget(gl, w, h, { ...this.scalar(), filter: gl.NEAREST });
     this.iceAtKey = '';
-    this.wave = new Swap(gl, w, h, { ...this.f16(), filter: gl.NEAREST });
+    this.wave = new Swap(gl, w, h, o);
     this.waveOut = makeTarget(gl, w, h, o);
-    this.vel = new Swap(gl, w, h, o);
-    this.velocityDisturbed = false;
     this.hasSimTop = false;
   }
 
@@ -449,7 +441,8 @@ export class WaterEngine {
   }
 
   pointerLeave() {
-    this.ptr.active = false;
+    this.ptr.active = this.ptr.fresh = false;
+    this.ptr.vx = this.ptr.vy = 0;
   }
 
   /** One discrete splash, e.g. a tap on water. */
@@ -548,11 +541,11 @@ export class WaterEngine {
     bindTex(gl, snowUnit, this.snow.tex, prog.u.uSnow);
   }
 
-  private velocityDisturbed = false;
+  private heatLeft = 0;
+  private heatElapsed = 0;
 
   protected simulate(dt: number, top: number) {
     const gl = this.gl;
-    const tier = TIERS[this.tier];
     const dx = this.simCell();
     const newTop = Math.floor(top / dx) * dx - dx;
     let shift = 0;
@@ -567,8 +560,9 @@ export class WaterEngine {
     const p = this.ptr;
     let speed = 0;
     if (p.active && p.fresh) {
-      const vx = (p.x - p.px) / dt;
-      const vy = (p.y - p.py) / dt;
+      const elapsed = Math.max(1 / 240, dt);
+      const vx = (p.x - p.px) / elapsed;
+      const vy = (p.y - p.py) / elapsed;
       p.vx += (vx - p.vx) * 0.5;
       p.vy += (vy - p.vy) * 0.5;
       speed = Math.hypot(p.vx, p.vy);
@@ -587,15 +581,19 @@ export class WaterEngine {
       bindTex(gl, unit + 1, this.bedB!.tex, prog.u.uBedB);
     };
 
-    // Heat the ice where the pointer rests on it.
-    {
+    // Once the sheet leaves the window, apply the elapsed cooling on
+    // the first frame back. Cold ice needs no ping-pong pass.
+    const on = p.active && ice.rect[2] > 0 && p.y >= this.lake.y0 && p.y <= this.lake.y1;
+    if (on || this.heatLeft > 0) this.heatElapsed += dt;
+    if (on || (ice.rect[2] > 0 && this.heatLeft > 0)) {
       const pr = this.p.heat;
       gl.useProgram(pr.prog);
       bindTex(gl, 0, this.heat.read.tex, pr.u.uHeat);
       const lh = Math.max(1, this.lake.y1 - this.lake.y0);
-      const on = p.active && ice.rect[2] > 0;
       gl.uniform3f(pr.u.uPtr, on ? p.x / this.fieldW : -9, on ? (p.y - this.lake.y0) / lh : -9, lh / this.fieldW);
-      gl.uniform1f(pr.u.uDt, dt);
+      gl.uniform2f(pr.u.uDt, this.heatElapsed, dt);
+      this.heatLeft = on ? 24 : Math.max(0, this.heatLeft - this.heatElapsed);
+      this.heatElapsed = 0;
       drawTo(gl, this.heat.write);
       this.heat.swap();
     }
@@ -622,6 +620,9 @@ export class WaterEngine {
     common(w, 1);
     gl.uniform1f(w.u.uDt, sub);
     gl.uniform4fv(w.u.uPtr, seg);
+    const limit = 900 / Math.max(900, speed);
+    gl.uniform2f(w.u.uPtrVel, p.vx * limit, p.vy * limit);
+    gl.uniform1f(w.u.uFlowSpeed, FLOW_SPEED);
     gl.uniform4fv(w.u.uIce, ice.rect);
     gl.uniform4fv(w.u.uLake, ice.lake);
     bindTex(gl, 3, this.iceAt!.tex, w.u.uIceAt);
@@ -642,44 +643,8 @@ export class WaterEngine {
     const g = this.p.waveGrad;
     gl.useProgram(g.prog);
     bindTex(gl, 0, this.wave!.read.tex, g.u.uWave);
+    gl.uniform1f(g.u.uInvCell, 1 / dx);
     drawTo(gl, this.waveOut);
-
-    // Advection and projection preserve a zero field. Only the pointer
-    // injects velocity. Once disturbed, keep solving its full wake.
-    if (moving) this.velocityDisturbed = true;
-    if (this.velocityDisturbed) {
-      // Pointer-driven velocity, kept divergence free.
-      const va = this.p.velAdvect;
-      gl.useProgram(va.prog);
-      common(va, 1);
-      bindTex(gl, 0, this.vel!.read.tex, va.u.uVel);
-      gl.uniform2f(va.u.uShift, 0, shift);
-      gl.uniform1f(va.u.uDt, dt);
-      gl.uniform1f(va.u.uFlowSpeed, FLOW_SPEED);
-      gl.uniform4fv(va.u.uPtr, seg);
-      gl.uniform3f(va.u.uPtrVel, moving ? p.vx : 0, moving ? p.vy : 0, moving ? 22 : 0);
-      drawTo(gl, this.vel!.write);
-      this.vel!.swap();
-
-      const vd = this.p.velDiv;
-      gl.useProgram(vd.prog);
-      bindTex(gl, 0, this.vel!.read.tex, vd.u.uVel);
-      drawTo(gl, this.vel!.write);
-      this.vel!.swap();
-      const vp = this.p.velPressure;
-      gl.useProgram(vp.prog);
-      const rounds = this.jacobi();
-      for (let i = 0; i < rounds; i++) {
-        bindTex(gl, 0, this.vel!.read.tex, vp.u.uVel);
-        drawTo(gl, this.vel!.write);
-        this.vel!.swap();
-      }
-      const vj = this.p.velProject;
-      gl.useProgram(vj.prog);
-      bindTex(gl, 0, this.vel!.read.tex, vj.u.uVel);
-      drawTo(gl, this.vel!.write);
-      this.vel!.swap();
-    }
 
     p.px = p.x;
     p.py = p.y;
@@ -704,11 +669,6 @@ export class WaterEngine {
     return out as unknown as Palette;
   }
 
-  /** How many rounds the pressure solve runs each frame. */
-  protected jacobi() {
-    return TIERS[this.tier].jacobi;
-  }
-
   /** The governor: the flight's own (see flight.ts). Resolution is never touched. */
   protected govern(ms: number) {
     void ms;
@@ -729,11 +689,10 @@ export class WaterEngine {
   destroy() {
     const gl = this.gl;
     this.wave?.free(gl);
-    this.vel?.free(gl);
     this.heat.free(gl);
     for (const t of [this.waveOut, this.iceAt, this.bedA, this.bedB, this.iceTex, this.detail, this.grain, this.curv, this.snow]) freeTarget(gl, t);
     for (const k of Object.keys(this.p)) gl.deleteProgram(this.p[k].prog);
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }
 
@@ -752,12 +711,12 @@ in vec2 vUv;
 out vec4 o;
 uniform sampler2D uHeat;
 uniform vec3 uPtr;   // xy: pointer in ice uv, z: aspect (h / w)
-uniform float uDt;
+uniform vec2 uDt;   // elapsed cooling, current contact
 void main() {
   float h = texture(uHeat, vUv).r;
-  h *= exp(-uDt * 0.45);
+  h *= exp(-uDt.x * 0.45);
   vec2 d = (vUv - uPtr.xy) * vec2(1.0, uPtr.z);
   float g = exp(-dot(d, d) / 0.0009);
-  h = min(h + g * uDt * 1.3, 1.0);
+  h = min(h + g * uDt.y * 1.3, 1.0);
   o = vec4(h, 0.0, 0.0, 1.0);
 }`;

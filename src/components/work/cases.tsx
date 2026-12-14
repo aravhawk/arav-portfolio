@@ -866,7 +866,7 @@ function Envfetch({ p }: { p: Project }) {
           <p className="cap">From the README’s security notes.</p>
         </div>
       </Sec>
-      <Sec className="tp-abs" label="The interactive interface">
+      <Sec className="said-pair" label="The interactive interface">
         <p className="sum sum-s">Run envfetch with no arguments and it opens a list of profiles in the terminal. These are its keys.</p>
         <Spec facts={ENVFETCH_KEYS} />
       </Sec>

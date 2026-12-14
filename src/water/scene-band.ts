@@ -14,14 +14,13 @@ import { timeline, type ProjectScene } from './registry';
  */
 
 import { onFrame } from '@/lib/frame';
-import { BedPainter } from './bed';
-import { type Basis, type Key, type Pose, basisOf, dayAt, flightKeys, groundUnder, poseAt } from './camera';
-import { boardMask, boardReady } from './board';
-import { FlightEngine, scenePicture } from './flight';
+import { type Basis, type Key, type Pose, basisOf, dayAt, flightKeys, poseAt } from './camera';
+import { FlightEngine, readPicture } from './flight';
 import { freeboardAt } from './shaders/flight';
-import { makeSolver } from './stage';
+import { followWater } from './interaction';
+import { carveBed, installBed } from './stage';
 import { type IceParts, NO_ICE, passNeeds } from './variants';
-import { LAKE, NAME, OUTLET, SHOAL_Y, TRIBS, WORLD, paintWorld, tribWidth } from './world';
+import { LAKE, NAME } from './world';
 
 /** An inner page's lake: the sheet whole, and no name on it (the name in ice is the home page's alone). */
 const LAKE_ICE: IceParts = { on: true, blocks: false, field: false };
@@ -88,7 +87,6 @@ export interface BandHandle {
 interface Shared {
   engine: FlightEngine;
   canvas: HTMLCanvasElement;
-  solver: ReturnType<typeof makeSolver>;
   tribKey: string;
   off: () => void;
   dispose: () => void;
@@ -122,27 +120,11 @@ let calmOff = false;
 const smooth01 = (t: number) => t * t * (3 - 2 * t);
 
 async function carve(s: Shared, tribs: number[] | undefined, isDead: () => boolean) {
-  const { engine, solver } = s;
+  const { engine } = s;
   const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const rows = Math.min(engine.maxTexture, coarse ? 4096 : 8192) - 8;
-  const cells = (coarse ? 1.2e6 : 3.0e6) * (WORLD.h / 12400);
-  const div = Math.max(3, WORLD.h / rows, Math.sqrt((WORLD.w * WORLD.h) / cells));
-  const painter = new BedPainter(WORLD.w, WORLD.h, div);
-  const tick = () => new Promise<void>((res) => setTimeout(res, 0));
-  paintWorld(painter, tribs && tribs.length ? tribs : undefined, engine.gate);
-  await tick();
-  const r = painter.rasters();
-  const sd = await solver.solve({ alpha: r.mask, w: painter.w, h: painter.h, clamp: r.clampTexels, scale: painter.div });
+  const bed = await carveBed(engine, coarse, tribs);
   if (isDead()) return false;
-  await tick();
-  const bed = painter.assemble(sd.sd, r.flow);
-  await tick();
-  if (isDead()) return false;
-  engine.setBed(bed);
-  engine.shoalY = SHOAL_Y;
-  (tribs && tribs.length ? tribs : [9, 5, 3, 2, 1, 1, 1]).slice(0, TRIBS.length).forEach((n, i) => (engine.tribW[i] = tribWidth(n)));
-  engine.lake = { y0: LAKE.y0, y1: LAKE.y1 };
-  engine.meltPath = { x: OUTLET.x, y: OUTLET.y, reach: 900, w: OUTLET.w };
+  installBed(engine, bed, tribs);
   return true;
 }
 
@@ -164,27 +146,25 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
     const mqStill = window.matchMedia('(prefers-reduced-motion: reduce)');
     const coarse = window.matchMedia('(pointer: coarse)').matches;
     const themeNow = () => (html.dataset.theme === 'dark' ? 1 : 0);
-    let dead = false;
-    let engine: FlightEngine;
+    let engine: FlightEngine | undefined;
     try {
       // Throws when WebGL2 or float targets are missing: the still stays.
       engine = new FlightEngine(canvas, { theme: themeNow(), still: mqStill.matches, coarse });
       // The variants of the pass this start waits for are the first scene's own: its station and nothing else.
       const pose0 = basisOf(firstPose(first.scene, aspect));
       engine.firstNeeds = engine.firstPieces(pose0, aspect, passNeeds(pose0, aspect, first.scene === 'lake' ? LAKE_ICE : NO_ICE, false));
-      await engine.prepare();
+      const ready = engine.prepare();
+      const [bed, programs] = await Promise.allSettled([carveBed(engine, coarse, first.tribs, ready), ready]);
+      if (programs.status === 'rejected') throw programs.reason;
+      if (bed.status === 'rejected') throw bed.reason;
+      installBed(engine, bed.value, first.tribs);
     } catch (err) {
+      engine?.destroy();
       if (process.env.NODE_ENV !== 'production') console.warn(err);
       failed = true;
       return null;
     }
-    const solver = makeSolver();
-    const s: Shared = { engine, canvas, solver, tribKey: (first.tribs ?? []).join(','), off: () => {}, dispose: () => {} };
-    if (!(await carve(s, first.tribs, () => dead))) {
-      solver.dispose();
-      engine.destroy();
-      return null;
-    }
+    const s: Shared = { engine, canvas, tribKey: (first.tribs ?? []).join(','), off: () => {}, dispose: () => {} };
     // The lake's sheet, with nothing cut in it: a field that is far from any letter everywhere.
     engine.iceRect = { x: NAME.x - 750, y: NAME.y - 300, w: 1500, h: 600 };
     engine.setIce({ sd: new Float32Array(64 * 64).fill(400), w: 64, h: 64, minSd: -1 });
@@ -201,40 +181,15 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
     const onStill = () => engine.setStill(mqStill.matches);
     window.addEventListener('themechange', onTheme);
     mqStill.addEventListener('change', onStill);
+    onStill();
+    onTheme();
 
-    // The pointer meets the water where its ray meets the water's plane.
     let cam: Basis | null = null;
-    const toWater = (e: PointerEvent) => {
-      const a = active;
-      if (!a || !cam || !a.visible) return null;
-      const r = a.host.getBoundingClientRect();
-      const sx = (e.clientX - r.left) / r.width;
-      const sy = (e.clientY - r.top) / r.height;
-      if (sx < 0 || sx > 1 || sy < 0 || sy > 1) return null;
-      const land = groundUnder(cam, sx, sy, a.aspect, 0);
-      if (!land) return null;
-      const hit = groundUnder(cam, sx, sy, a.aspect, -freeboardAt(land.y));
-      if (!hit || hit.t > 6000) return null;
-      return { x: hit.x, y: hit.y, reach: 15 * hit.t * ((2 * cam.tan) / r.height) };
-    };
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
-      const hit = toWater(e);
-      if (!hit) {
-        engine.pointerLeave();
-        return;
-      }
-      engine.setReach(hit.reach);
-      engine.pointerMove(hit.x, hit.y);
-    };
-    const onDown = (e: PointerEvent) => {
-      const hit = toWater(e);
-      if (hit) engine.splash(hit.x, hit.y, Math.min(90, Math.max(16, hit.reach * 1.5)), 1.5);
-    };
-    const onLeave = () => engine.pointerLeave();
-    window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerdown', onDown, { passive: true });
-    document.addEventListener('pointerleave', onLeave);
+    const offWater = followWater(() => {
+      if (!cam || !active?.visible || !active.drawn || mqStill.matches) return null;
+      const { left, top, width, height } = active.host.getBoundingClientRect();
+      return { cam, aspect: active.aspect, left, top, width, height };
+    }, freeboardAt, engine);
 
     const box: [number, number, number, number] = [0, 0, 0, 0];
     s.off = onFrame((now) => {
@@ -271,7 +226,7 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
           pose.aim = [pose.aim[0], pose.aim[1], pose.aim[2] - far * 2 * lift * Math.tan((pose.fov * Math.PI) / 360)];
         }
       }
-      cam = basisOf(pose);
+      cam = engine.viewFrom(pose, now);
       // (A scene is not shown until a variant of the pass that carries all of it is ready: until then the still stays.)
       if (!a.drawn && !engine.standsReady(cam, a.aspect, passNeeds(cam, a.aspect, a.opts.scene === 'lake' ? LAKE_ICE : NO_ICE, engine.hasSlab))) return;
       const b = a.boxOn ? a.box : box;
@@ -295,14 +250,10 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
     }, 10);
 
     s.dispose = () => {
-      dead = true;
       s.off();
       window.removeEventListener('themechange', onTheme);
       mqStill.removeEventListener('change', onStill);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('pointerleave', onLeave);
-      solver.dispose();
+      offWater();
       engine.destroy();
       canvas.remove();
     };
@@ -334,19 +285,14 @@ export function dropBand() {
 }
 
 const pictures = new Map<string, string>();
-const boards = new WeakMap<FlightEngine, string>();
 function picture(kind: 'slab' | 'face', src: string | undefined, engine: FlightEngine, alive: () => boolean) {
   if (!src || pictures.get(kind) === src) return;
-  const img = new Image();
-  img.decoding = 'async';
-  img.onload = () => {
+  readPicture(src, img => {
     if (!alive()) return;
     pictures.set(kind, src);
     if (kind === 'slab') engine.setSlab(img);
     else engine.setFace(img);
-  };
-  // (The scene has its own cut of each picture, made for the size it is seen at.)
-  img.src = scenePicture(src);
+  });
 }
 
 /**
@@ -414,6 +360,7 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
       a.dpr = dpr;
       a.aspect = w / h;
       engine.resize(w, h, 0, dpr);
+      if (opts.sheet) void engine.setBoard(a.aspect);
       a.keys = flightKeys(a.aspect, engine.sunAz, true);
     }
     measureBox();
@@ -433,7 +380,7 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
   if (words) ro.observe(words);
   const io = new IntersectionObserver((e) => {
     a.visible = e.some((x) => x.isIntersecting);
-    if (!a.visible) engine.pointerLeave();
+    if (!a.visible) engine.clearInput();
   });
   io.observe(host);
 
@@ -441,16 +388,6 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
   if (opts.cols && opts.cols.length === 4) engine.colH.set(opts.cols);
   const alive = () => shared === s;
   picture('slab', opts.slab, engine, alive);
-  // (The pool's results are set as type, for this band's own shape and size.)
-  if (opts.sheet) {
-    void boardReady().then(() => {
-      if (!alive()) return;
-      const key = `${a.aspect.toFixed(3)}:${canvas.width}`;
-      if (boards.get(engine) === key) return;
-      boards.set(engine, key);
-      engine.setBoard(boardMask(a.aspect, canvas.width));
-    });
-  }
   picture('face', opts.face, engine, alive);
   const tribKey = (opts.tribs ?? []).join(',');
   let recarve = 0;
@@ -498,7 +435,10 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
     io.disconnect();
     forkWatch.disconnect();
     host.removeAttribute('data-band');
-    if (active === a) active = null;
+    if (active === a) {
+      engine.clearInput();
+      active = null;
+    }
   };
   active = a;
   ownWater = { engine, rebuild: measure, destroy: () => {} };

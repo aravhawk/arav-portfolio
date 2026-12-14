@@ -5,7 +5,12 @@
    Tokens first. Nothing below uses a raw colour, duration or curve.
    ========================================================================== */
 
-:root {
+/* The switch and page respond immediately. Ink on a live scene follows
+   its light, including while the other hour's programs are starting. */
+:root,
+html[data-picture][data-flight='on'] .fl:has(.flight-canvas[data-light='light']),
+html[data-picture][data-flight='on'] .fl-rail:has(+ .fl .flight-canvas[data-light='light']),
+.band:has(.band-view[data-band='on'] .band-canvas[data-light='light']) {
   /* Land is the page. These match the shader's dry slab under each light. */
   --land: #e4e7e8;
   --land-2: #d9dddf;
@@ -23,7 +28,9 @@
   --live: #0b7a5c;
   --focus: #0a0c0e;
   color-scheme: light;
+}
 
+:root {
   /* Type. The families are set per system in layout.tsx. */
   --font-display: var(--f-display), system-ui, sans-serif;
   --font-text: var(--f-text), system-ui, sans-serif;
@@ -74,7 +81,10 @@
   --t-theme: 420ms;
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+html[data-picture][data-flight='on'] .fl:has(.flight-canvas[data-light='dark']),
+html[data-picture][data-flight='on'] .fl-rail:has(+ .fl .flight-canvas[data-light='dark']),
+.band:has(.band-view[data-band='on'] .band-canvas[data-light='dark']) {
   --land: #15181b;
   --land-2: #1c2024;
   --ink: #f1f4f5;
@@ -91,6 +101,11 @@
   --live: #52dcae;
   --focus: #f1f4f5;
   color-scheme: dark;
+}
+
+.band-words,
+.fl {
+  color: var(--ink);
 }
 
 /* The whole of each variable font, for the characters its Latin cut (layout.tsx) leaves out. Each stands first in

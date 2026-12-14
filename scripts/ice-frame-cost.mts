@@ -69,7 +69,7 @@ async function prepare(page, stop) {
     if (!a || Math.abs(f.state().s - s) > 0.002) return false;
     if (!e.standsReady(a.cam, a.aspect, e.needs(a.cam, a.aspect))) return false;
     e.draw(a.cam, a.aspect, a.at);
-    return e.drawnTiles.every(tile => tile.by.mask === tile.mask);
+    return e.info.settled;
   }, stop, { timeout: 90000, polling: 120 });
 
   return page.evaluate(() => {

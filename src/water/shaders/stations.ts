@@ -416,9 +416,11 @@ vec3 columns(vec3 col, vec3 dir, float tw) {
     }
     col *= 1.0 - sh * mix(land ? 0.42 : 0.3, 0.12, uNight) * gSt.x;
   }
-  if (best > 0.0 && (tw < 0.0 || best < tw)) {
-    // Its outline is geometry: smoothed by counting two more rays.
-    float cov = 1.0;
+  bool direct = best > 0.0 && (tw < 0.0 || best < tw);
+  float cov = 1.0, rings = 0.0, d = 0.0, rI = 0.0;
+  vec3 ray = dir;
+  if (direct) {
+    // Count two more rays at the outline of the nearest column.
     vec3 n2;
     float tF2;
     int p2;
@@ -429,41 +431,40 @@ vec3 columns(vec3 col, vec3 dir, float tw) {
       }
     }
     gDepth = best;
-    return mix(col, inAir(colColor(uCamPos, dir, best, tF, n, bi, bp), dir, best), cov * gSt.x);
-  }
-  // (Water is only seen where the land above it is not in the way.)
-  if (!rect || textureLod(uBedA, bedUv(pwp.xy), 0.0).r > -2.0 || textureLod(uBedA, bedUv(uCamPos.xy + dir.xy * (uCamPos.z / -dir.z)), 0.0).r > 0.0) return col;
-  // Water carries the column it is nearest to: its mirror image, shaken by the rings its meltwater makes.
-  int i = int(clamp(floor((pwp.x - COL_X.x) / (COL_X.y - COL_X.x) + 0.5), 0.0, 3.0));
-  vec3 c0 = colAt(i);
-  float d = length(pwp.xy - c0.xy);
-  if (d > 520.0) return col;
-  float h = colH(i);
-  float rI = h * COL_K;
-  float much = clamp(h / ${f(COLS.hMax)}, 0.1, 1.0);
-  // Meltwater drips from the column into the water at its foot: each drop's ring spreads, thins and dies, and another falls.
-  float rings = 0.0;
-  for (int k = 0; k < 3; k++) {
-    float fk = float(k) + float(i) * 3.0;
-    float period = 2.1 + 1.3 * fract(fk * 0.618);
-    float born = uTime + fk * 1.37;
-    float age = mod(born, period);
-    float a = fk * 2.4 + floor(born / period) * 1.9;
-    float dd = length(pwp.xy - c0.xy - vec2(cos(a), sin(a)) * rI * 1.9);
-    float rad = age * (30.0 + 22.0 * much);
-    rings += sin((dd - rad) * 0.36) * exp(-abs(dd - rad) / (7.0 + 5.0 * age)) * exp(-age * 0.9) * smoothstep(0.0, 0.2, age) * (0.5 + 0.5 * much);
-  }
-  rings *= 1.0 - smoothstep(4.0, 12.0, tw * uPxAng);
-  if (uLean < 1.5) {
-    vec3 rd2 = normalize(vec3(dir.xy, -dir.z) + vec3(0.03 * rings + 0.003 * sin(pwp.y * 0.21 + uTime * 0.9), 0.0, 0.0));
-    float t2 = colHit(pwp, rd2, i, n, tF, bp);
-    if (t2 > 0.0) {
-      gMirror = 1.0;
-      col = mix(col, inAir(colColor(pwp, rd2, t2, tF, n, i, bp), dir, tw + t2) * 0.74, 0.6 * gSt.x);
-      gMirror = 0.0;
+  } else {
+    if (!rect || textureLod(uBedA, bedUv(pwp.xy), 0.0).r > -2.0 || textureLod(uBedA, bedUv(uCamPos.xy + dir.xy * (uCamPos.z / -dir.z)), 0.0).r > 0.0) return col;
+    // Water carries the column it is nearest to: its mirror image, shaken by the rings its meltwater makes.
+    int i = int(clamp(floor((pwp.x - COL_X.x) / (COL_X.y - COL_X.x) + 0.5), 0.0, 3.0));
+    vec3 c0 = colAt(i);
+    d = length(pwp.xy - c0.xy);
+    if (d > 520.0) return col;
+    float h = colH(i);
+    rI = h * COL_K;
+    float much = clamp(h / ${f(COLS.hMax)}, 0.1, 1.0);
+    // Meltwater drips from the column into the water at its foot: each drop's ring spreads, thins and dies, and another falls.
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k) + float(i) * 3.0;
+      float period = 2.1 + 1.3 * fract(fk * 0.618);
+      float born = uTime + fk * 1.37;
+      float age = mod(born, period);
+      float a = fk * 2.4 + floor(born / period) * 1.9;
+      float dd = length(pwp.xy - c0.xy - vec2(cos(a), sin(a)) * rI * 1.9);
+      float rad = age * (30.0 + 22.0 * much);
+      rings += sin((dd - rad) * 0.36) * exp(-abs(dd - rad) / (7.0 + 5.0 * age)) * exp(-age * 0.9) * smoothstep(0.0, 0.2, age) * (0.5 + 0.5 * much);
     }
+    rings *= 1.0 - smoothstep(4.0, 12.0, tw * uPxAng);
+    bi = i;
+    ray = normalize(mirrorRay(dir) + vec3(0.03 * rings + 0.003 * sin(pwp.y * 0.21 + uTime * 0.9), 0.0, 0.0));
+    best = uLean < 1.5 ? colHit(pwp, ray, bi, n, tF, bp) : -1.0;
   }
-  // (Before dawn a ring is a cold glint, not a brighter band of the warm sky the water holds.)
+  if (best > 0.0) {
+    gMirror = direct ? 0.0 : 1.0;
+    vec3 ice = colColor(direct ? uCamPos : pwp, ray, best, tF, n, bi, bp);
+    gMirror = 0.0;
+    vec3 c = inAir(ice, dir, direct ? best : tw + best);
+    if (direct) return mix(col, c, cov * gSt.x);
+    col = mix(col, c * 0.74, 0.6 * gSt.x);
+  }
   col *= 1.0 + rings * mix(0.42, 0.1, uNight) * smoothstep(rI * 0.8, rI * 1.1, d) * gSt.x;
   col += (uAurora * 0.12 + vec3(0.006, 0.014, 0.024)) * max(rings, 0.0) * smoothstep(rI * 0.8, rI * 1.1, d) * gSt.x;
   // A dark, wet foot where it meets the water.
@@ -654,25 +655,29 @@ vec3 dam(vec3 col, vec3 dir, float tw) {
   }
   vec3 mist = mix(vec3(0.93, 0.97, 1.0) * (S.key * 0.24 + S.amb * 1.05), vec3(0.3, 0.45, 0.5) * 0.3 + uAurora * 0.2, uNight);
   if (t > gDepth || (t < 0.0 && tw > gDepth)) return col;
-  if (t > 0.0 && (tw < 0.0 || t < tw)) {
-    gDepth = t;
-    col = mix(col, inAir(damColor(uCamPos, dir, t, tF, n, kind, lo, hi), dir, t), gSt.y);
-    return mix(col, mist, clamp(spray * 0.5, 0.0, 0.6) * gSt.y);
-  }
-  if (tw < 0.0) return col;
+  // Select the direct or reflected intersection before shading the ice.
+  // Spelling the material out on both paths made the driver inline it twice.
+  bool direct = t > 0.0 && (tw < 0.0 || t < tw);
   vec3 pwp = uCamPos + dir * tw;
   float d = pwp.y - DAM_Y;
-  if (d < ${f(-DAM.pond - 120)} || d > 1010.0 || abs(pwp.x - 1300.0) > 640.0) return col;
-  if (textureLod(uBedA, bedUv(pwp.xy), 0.0).r > -2.0) return col;
-  // The dam's mirror image lies on the water either side of it.
-  if (uLean < 1.5 && d > -260.0 && d < 420.0) {
-    vec3 rd2 = normalize(vec3(dir.xy, -dir.z) + vec3(0.004 * sin(pwp.y * 0.2 + uTime * 0.8), 0.0, 0.0));
-    float t2 = damHit(pwp, rd2, n, tF, kind, lo, hi);
-    if (t2 > 0.0) {
-      gMirror = 1.0;
-      col = mix(col, inAir(damColor(pwp, rd2, t2, tF, n, kind, lo, hi), dir, tw + t2) * 0.74, 0.5 * gSt.y * (d < 0.0 ? 1.0 : 0.5));
-      gMirror = 0.0;
+  vec3 ray = dir;
+  if (direct) gDepth = t;
+  else {
+    if (tw < 0.0 || d < ${f(-DAM.pond - 120)} || d > 1010.0 || abs(pwp.x - 1300.0) > 640.0) return col;
+    if (textureLod(uBedA, bedUv(pwp.xy), 0.0).r > -2.0) return col;
+    t = -1.0;
+    if (uLean < 1.5 && d > -260.0 && d < 420.0) {
+      ray = normalize(mirrorRay(dir) + vec3(0.004 * sin(pwp.y * 0.2 + uTime * 0.8), 0.0, 0.0));
+      t = damHit(pwp, ray, n, tF, kind, lo, hi);
     }
+  }
+  if (t > 0.0) {
+    gMirror = direct ? 0.0 : 1.0;
+    vec3 ice = damColor(direct ? uCamPos : pwp, ray, t, tF, n, kind, lo, hi);
+    gMirror = 0.0;
+    vec3 c = inAir(ice, dir, direct ? t : tw + t);
+    if (direct) return mix(mix(col, c, gSt.y), mist, clamp(spray * 0.5, 0.0, 0.6) * gSt.y);
+    col = mix(col, c * 0.74, 0.5 * gSt.y * (d < 0.0 ? 1.0 : 0.5));
   }
   if (d < 0.0) {
     // The head pond is deep: by day it is dark water, and the wall's pale crest stands against it.
@@ -1007,9 +1012,14 @@ vec3 lattice(vec3 col, vec3 dir, float tw) {
   vec2 id;
   float t = cubesHit(uCamPos, dir, n, tF, id);
   if (t > gDepth || (t < 0.0 && tw > gDepth)) return col;
-  if (t > 0.0 && (tw < 0.0 || t < tw)) {
+  bool direct = t > 0.0 && (tw < 0.0 || t < tw);
+  float cov = 1.0;
+  vec3 ray = dir;
+  vec3 pwp = uCamPos + dir * tw;
+  vec2 q = pwp.xy - LAT_C;
+  float d = 0.0, s = 0.0, band = 0.0, lodT = 0.0;
+  if (direct) {
     gDepth = t;
-    float cov = 1.0;
     vec3 n2;
     float tF2;
     // (Its outline is counted on the cube that was met: the others are not asked again.)
@@ -1018,28 +1028,25 @@ vec3 lattice(vec3 col, vec3 dir, float tw) {
       vec3 rd = normalize(dir + (uCamR * (k == 0 ? 0.5 : -0.5) + uCamU * (k == 0 ? -0.5 : 0.5)) * uPxAng);
       if (cubeOne(int(id.x) + 4 * int(id.y), uCamPos, rd, n2, tF2) < 0.0) cov -= 0.33;
     }
-    return mix(col, inAir(cubeColor(uCamPos, dir, t, tF, n, id), dir, t), cov * gSt.z);
+  } else {
+    if (tw < 0.0 || max(abs(q.x), abs(q.y)) > 2.0 * LAT_P + 300.0 || textureLod(uBedA, bedUv(pwp.xy), 0.0).r > -2.0) return col;
+    // The thread of current runs just behind the row it is about to light.
+    d = threadAt(q - vec2(0.0, ${f((LATTICE.pitch - LATTICE.size) * 0.21)}), s);
+    band = 1.0 - smoothstep(8.0, 26.0, d);
+    lodT = lodFor(tw * uPxAng, 40.0, 256.0);
+    float run = textureLod(uGrain, vec2(d / 120.0, (s - uTime * 120.0) / 1500.0), lodT).r;
+    ray = normalize(mirrorRay(dir) + vec3(band * (run - 0.5) * 0.07, 0.0, 0.0));
+    t = uLean < 1.5 ? cubesHit(pwp, ray, n, tF, id) : -1.0;
   }
-  if (tw < 0.0) return col;
-  vec3 pwp = uCamPos + dir * tw;
-  vec2 q = pwp.xy - LAT_C;
-  if (max(abs(q.x), abs(q.y)) > 2.0 * LAT_P + 300.0 || textureLod(uBedA, bedUv(pwp.xy), 0.0).r > -2.0) return col;
-  // The thread of current: the one place the mirror is broken. Deeper, darker water with the light running on it.
-  float s;
-  // (It runs close under the row it is about to light: on the far side of each lane, where the eye sees it past the row before.)
-  float d = threadAt(q - vec2(0.0, ${f((LATTICE.pitch - LATTICE.size) * 0.21)}), s);
-  float band = 1.0 - smoothstep(8.0, 26.0, d);
-  float lodT = lodFor(tw * uPxAng, 40.0, 256.0);
-  float run = textureLod(uGrain, vec2(d / 120.0, (s - uTime * 120.0) / 1500.0), lodT).r;
-  float fine = textureLod(uGrain, vec2(d / 40.0 + 0.3, (s - uTime * 150.0) / 520.0), lodT).g;
-  float head = exp(-abs(s - latPulse()) / 110.0);
-  vec3 rd2 = normalize(vec3(dir.xy, -dir.z) + vec3(band * (run - 0.5) * 0.07, 0.0, 0.0));
-  float t2 = uLean < 1.5 ? cubesHit(pwp, rd2, n, tF, id) : -1.0;
-  if (t2 > 0.0) {
-    gMirror = 1.0;
-    col = mix(col, inAir(cubeColor(pwp, rd2, t2, tF, n, id), dir, tw + t2) * 0.8, 0.68 * gSt.z);
+  if (t > 0.0) {
+    gMirror = direct ? 0.0 : 1.0;
+    vec3 ice = cubeColor(direct ? uCamPos : pwp, ray, t, tF, n, id);
     gMirror = 0.0;
+    vec3 c = inAir(ice, dir, direct ? t : tw + t);
+    if (direct) return mix(col, c, cov * gSt.z);
+    col = mix(col, c * 0.8, 0.68 * gSt.z);
   }
+  float head = exp(-abs(s - latPulse()) / 110.0);
   col = mix(col, col * mix(vec3(0.36, 0.66, 0.76), vec3(0.7, 0.9, 0.9), uNight), band * 0.75 * gSt.z);
   // (Moving water: soft bright faces that travel along it, never an outline.)
   // (Each a hair wide and many times as long, carried along it: drawn, so they are lines at any distance.)
@@ -1480,45 +1487,41 @@ vec3 canyon(vec3 col, vec3 dir, float tw) {
   // (Before dawn that air is the night's own blue: the aurora is overhead, not between the walls.)
   vec3 mistC = mix(S.hor * 0.9 + S.band * 0.1, S.hor * 0.2 + vec3(0.008, 0.026, 0.064) + uAurora * 0.03, uNight);
   if (t > gDepth || (t < 0.0 && tw > gDepth)) return col;
-  if (t >= 0.0) {
-    // (The glacier lies on the land: seen from outside, what of its side would stand under the land's own surface is not there to be seen.)
-    vec3 hp = uCamPos + dir * t;
-    // (Nor is a wall where the glacier has not yet any height: its front begins as snow on the land, not as an end of ice in the river.)
-    float topZ = glacierTop(hp.xy);
-    if (gWallT < -1.5 && wall > 0.5 && wall < 1.5 && ((topZ < 5.0 && hp.z < 8.0) || (hp.z < 0.5 && textureLod(uBedA, bedUv(hp.xy), 0.0).r > 0.0))) return col;
-    gDepth = t;
-    gFaceK = 0.0;
-    vec3 c0 = glacierColor(uCamPos, dir, t, wall, 1.0, topZ);
-    // (At its foot the glacier's front lies down into the land's own snow: no line is drawn where it begins.)
-    // (From between the walls nothing was drawn behind it: there it is drawn whole.)
-    float foot = wall < 1.5 && gWallT < -1.5 ? smoothstep(6.0, 44.0, topZ) : 1.0;
-    // (The picture is a few steps off through clear cold air: by day almost none of the valley's haze lies over it.)
-    float veil = 1.0 - 0.85 * gFaceK;
-    vec3 c = mix(c0, inAir(c0, dir, t), veil);
-    // (Before dawn the air in and over the glacier is the night's own cold blue: seen from far off down the valley its
-    // dark mouth is not warmed to brown by the horizon's first light.)
-    if (uNight > 0.0) {
-      c = mix(c, mix(c0, S.hor * 0.22 + vec3(0.012, 0.034, 0.078), airLoss(t)), 0.85 * uNight * veil);
-    }
-    c = mix(c, mistC, (1.0 - exp(-t / 2600.0)) * inK * (1.0 - 0.8 * faceNear(uCamPos + dir * t)) * veil);
-    return mix(col, c, gSt.w * foot);
-  }
-  if (tw < 0.0) return col;
+  bool direct = t >= 0.0;
   vec3 pwp = uCamPos + dir * tw;
-  if (any(lessThan(pwp.xy, CY_LO)) || any(greaterThan(pwp.xy, CY_HI)) || canyonD(pwp.xy) > CY_W + 12.0) return col;
-  vec4 wv = textureLod(uGrain, pwp.xy / 300.0 + vec2(0.0, -uTime * 0.25), 1.0);
-  vec3 rd2 = normalize(vec3(dir.xy, -dir.z) + vec3((wv.rg - 0.5) * 0.045, 0.0));
-  // (Little of the night sky reaches the water between the walls: it is dark, and what it shows is what stands over it.)
-  float deep = uNight * gSt.w * smoothstep(0.0, 120.0, glacierTop(pwp.xy));
-  col = mix(col, min(col * 0.5, vec3(0.05, 0.085, 0.09)), deep);
-  float t2 = uLean < 1.5 ? glacierHit(pwp + vec3(0.0, 0.0, 1.0), rd2, 700.0, 14, true, wall) : -1.0;
-  if (t2 >= 0.0) {
-    gMirror = 1.0;
-    // The walls stand in the water: their fractures, their snow and the page, the more the lower the eye looks across it.
-    // (By day the water keeps its own colour under their image where the eye looks down into it.)
-    float mirK = mix(0.86, 0.4, smoothstep(0.06, 0.55, -dir.z));
-    col = mix(col, inAir(glacierColor(pwp, rd2, t2, wall, mix(0.45, 0.9, uNight), glacierTop(pwp.xy + rd2.xy * t2)), dir, tw + t2) * 0.82, mirK * mix(0.7, 0.92, uNight) * gSt.w);
+  vec3 ray = dir;
+  vec4 wv = vec4(0.0);
+  if (!direct) {
+    if (tw < 0.0 || any(lessThan(pwp.xy, CY_LO)) || any(greaterThan(pwp.xy, CY_HI)) || canyonD(pwp.xy) > CY_W + 12.0) return col;
+    wv = textureLod(uGrain, pwp.xy / 300.0 + vec2(0.0, -uTime * 0.25), 1.0);
+    ray = normalize(mirrorRay(dir) + vec3((wv.rg - 0.5) * 0.045, 0.0));
+    // Little of the night sky reaches the channel between the walls.
+    float deep = uNight * gSt.w * smoothstep(0.0, 120.0, glacierTop(pwp.xy));
+    col = mix(col, min(col * 0.5, vec3(0.05, 0.085, 0.09)), deep);
+    t = uLean < 1.5 ? glacierHit(pwp + vec3(0.0, 0.0, 1.0), ray, 700.0, 14, true, wall) : -1.0;
+  }
+  if (t >= 0.0) {
+    vec3 origin = direct ? uCamPos : pwp;
+    vec3 hp = origin + ray * t;
+    float topZ = glacierTop(hp.xy);
+    // Outside the canyon the foot sinks into the land's own snow.
+    if (direct && gWallT < -1.5 && wall > 0.5 && wall < 1.5 && ((topZ < 5.0 && hp.z < 8.0) || (hp.z < 0.5 && textureLod(uBedA, bedUv(hp.xy), 0.0).r > 0.0))) return col;
+    gFaceK = 0.0;
+    gMirror = direct ? 0.0 : 1.0;
+    vec3 c0 = glacierColor(origin, ray, t, wall, direct ? 1.0 : mix(0.45, 0.9, uNight), topZ);
     gMirror = 0.0;
+    if (direct) {
+      gDepth = t;
+      float foot = wall < 1.5 && gWallT < -1.5 ? smoothstep(6.0, 44.0, topZ) : 1.0;
+      // Keep the picture clear and the air between the walls cold.
+      float veil = 1.0 - 0.85 * gFaceK;
+      vec3 c = mix(c0, inAir(c0, dir, t), veil);
+      if (uNight > 0.0) c = mix(c, mix(c0, S.hor * 0.22 + vec3(0.012, 0.034, 0.078), airLoss(t)), 0.85 * uNight * veil);
+      c = mix(c, mistC, (1.0 - exp(-t / 2600.0)) * inK * (1.0 - 0.8 * faceNear(hp)) * veil);
+      return mix(col, c, gSt.w * foot);
+    }
+    float mirK = mix(0.86, 0.4, smoothstep(0.06, 0.55, -dir.z));
+    col = mix(col, inAir(c0, dir, tw + t) * 0.82, mirK * mix(0.7, 0.92, uNight) * gSt.w);
   }
   // Fast water on the outside of each bend, piled white against the wall; slack on the inside.
   vec2 r1 = pwp.xy - CY_C1;

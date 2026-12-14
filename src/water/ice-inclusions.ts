@@ -1,12 +1,13 @@
 /** A periodic optical map. Red is the broad interior of a fracture, green
  * its reflecting lip, blue pockets of air frozen at successive depths. */
-export function iceInclusions(gl: WebGL2RenderingContext) {
-  const tile = document.createElement('canvas');
+export function inclusionPixels() {
+  const canvas = () => typeof document === 'undefined' ? new OffscreenCanvas(512, 512) : document.createElement('canvas');
+  const tile = canvas();
   tile.width = tile.height = 512;
-  const ctx = tile.getContext('2d')!;
-  const angles = document.createElement('canvas');
+  const ctx = tile.getContext('2d', { willReadFrequently: true })!;
+  const angles = canvas();
   angles.width = angles.height = tile.width;
-  const planes = angles.getContext('2d')!;
+  const planes = angles.getContext('2d', { willReadFrequently: true })!;
   ctx.fillStyle = 'black';
   ctx.fillRect(0, 0, 512, 512);
   ctx.globalCompositeOperation = 'lighter';
@@ -98,10 +99,5 @@ export function iceInclusions(gl: WebGL2RenderingContext) {
       }
     }
   }
-  const tex = gl.createTexture()!;
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 1024, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  return tex;
+  return pixels;
 }

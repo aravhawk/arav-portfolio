@@ -44,8 +44,8 @@ What that took, in order:
    other station at its own stop against the build before
    (`scripts/flight-picture.mts`; later stops are that station's length
    further down); the cost map made again (`flight-frame-cost.mts
-   --map`); a first visit; `coverFlight`'s limit if the lower river
-   would otherwise need one more broad program.
+   --map`), a first visit and `tests/water/cover.test.ts`. Update the shared
+   spans in `coverFlight` if a tile has no program that can draw it.
 9. **Its stills and its share card**: `public/media/scenes/<slug>-*`
    (four shapes, two themes) and `public/og/<slug>.jpg` with its line
    in the manifest (`scripts/capture-og.mts --only <slug>`).
@@ -68,23 +68,31 @@ Insert a definition in `FLIGHT` in `src/water/registry.ts`. The list runs upstre
     event: [0, 0.45],
     shader: {
       fn: 'sampleIce',
-      source: `vec3 sampleIce(vec3 col, vec3 ray, float progress) {
-        vec3 lo = vec3(1240.0, ${(T2 + 5260).toFixed(1)}, 0.0);
-        vec3 hi = lo + vec3(160.0, 160.0, 60.0 + 80.0 * progress);
-        vec3 a = (lo - uCamPos) / ray, b = (hi - uCamPos) / ray;
-        vec3 nearFace = min(a, b), farFace = max(a, b);
-        float t = max(max(nearFace.x, nearFace.y), nearFace.z);
-        float leave = min(min(farFace.x, farFace.y), farFace.z);
-        if (t <= 0.0 || leave < t) return col;
-        vec3 normal = t == nearFace.z ? vec3(0, 0, -sign(ray.z)) :
-          t == nearFace.x ? vec3(-sign(ray.x), 0, 0) : vec3(0, -sign(ray.y), 0);
-        vec3 hit = uCamPos + t * ray;
-        return inAir(iceGlacier(hit, normal, ray, t, hit.xy, leave-t, 1.0, 1.0, 0.0, 15.0, 0.31), ray, t);
-      }`,
+      source: 'SAMPLE_ICE',
     },
   },
 },
 ```
+
+Keep the GLSL in a module under `src/water/shaders/`. Import the station's geometry there and register the exported string in `shaderSources` in `subjects.ts`. The registry uses the key so the page, audio engine and workers can read the route without importing shader text.
+
+```ts
+export const SAMPLE_ICE = `vec3 sampleIce(vec3 col, vec3 ray, float progress) {
+  vec3 lo = vec3(1240.0, ${(T2 + 5260).toFixed(1)}, 0.0);
+  vec3 hi = lo + vec3(160.0, 160.0, 60.0 + 80.0 * progress);
+  vec3 a = (lo - uCamPos) / ray, b = (hi - uCamPos) / ray;
+  vec3 nearFace = min(a, b), farFace = max(a, b);
+  float t = max(max(nearFace.x, nearFace.y), nearFace.z);
+  float leave = min(min(farFace.x, farFace.y), farFace.z);
+  if (t <= 0.0 || leave < t) return col;
+  vec3 normal = t == nearFace.z ? vec3(0, 0, -sign(ray.z)) :
+    t == nearFace.x ? vec3(-sign(ray.x), 0, 0) : vec3(0, -sign(ray.y), 0);
+  vec3 hit = uCamPos + t * ray;
+  return inAir(iceGlacier(hit, normal, ray, t, hit.xy, leave-t, 1.0, 1.0, 0.0, 15.0, 0.31), ray, t);
+}`;
+```
+
+The Turbopack loader in `scripts/shader-loader.mts` packs multiline template literals in this directory. Keep ordinary TypeScript prose out of shader templates. Preserve the `//#` markers for the preprocessor and diagnostics.
 
 - Give a published project its existing `src/content/projects.ts` slug in `project`. The order of `PROJECTS` is the owner's and is not the flight's: adding a station does not move a project in `/work`. The default title block uses its kind, linked name and line. A study without project copy displays the rail label. The two existing metric figures have custom server-rendered templates.
 - Measure length and stop offset in viewport heights. Author keys in increasing order inside the section. For a sustained move, return `holdKeys(move(pose, sx, sy, push, arc, rise), stop)` and allow room for its arrival and departure. Inspect the joins on wide and upright screens.
@@ -108,7 +116,26 @@ Register a definition with `kind: 'section'`, a rail label, a length, a stop off
 
 ## Add a project that has no station yet
 
-Add its entry to `entries` in `src/content/projects.ts` at its place in the owner's order, its label to `src/content/kinds.ts`, and its page to `CASES` in `src/components/work/cases.tsx` (without one it gets the plain page). Its page, its row in `/work`, the band that leads to it and its share card are then type alone (`band-type`, `feat-row-type`, `next-type` in `src/app/pages.css`). For a beat on the home page, register a section with `layout: 'beat'`, no subject and `camera: () => []` (see `around` in the registry): the eye goes on between its neighbours' keys, and the block stands in the calm the picture keeps behind any words. When the world gets a place for it, give the section a subject and a `project`, and capture its stills (`public/media/scenes`, `public/og`).
+Add its entry to `entries` in `src/content/projects.ts` at its place in
+the owner's order, its label to `src/content/kinds.ts`, and its page to
+`CASES` in `src/components/work/cases.tsx`. A project without a scene
+has type alone on its page, its work row and the band that leads to
+it (`band-type`, `feat-row-type`, `next-type` in `src/app/pages.css`).
+
+For a beat between stations, register a section with `layout: 'beat'`
+and no subject. Return an empty list of camera keys on the home page
+so the eye continues between the neighbouring holds. A project can
+take its inner page's view from the same river. See `around` in the
+registry. It supplies its project slug and a pair of views for the
+wide and upright bands, each with its own short camera move.
+
+Capture the live band from a production build with Playwright on
+`NODE_PATH`. For example, run
+`node scripts/capture-band.mts http://localhost:3520 ask-around /tmp/stills`.
+Inspect both lights at the four sizes before copying the WebP files
+to `public/media/scenes`. The sizes come from `stills.ts` and
+`tests/content/stills.test.ts` checks them. Share cards in `public/og`
+have their own capture script.
 
 ## Add an inner page
 

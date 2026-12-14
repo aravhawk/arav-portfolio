@@ -568,6 +568,7 @@ html[data-hero-words] .fl-hero-words .fl-intro {
    upright frame, at the foot. One order: eyebrow, name or figure, the line
    under it, its small print, its action. */
 .fl-block {
+  --fl-line-gap: clamp(12px, 2vh, 20px);
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
@@ -578,8 +579,13 @@ html[data-hero-words] .fl-hero-words .fl-intro {
 }
 .fl-block > .fl-line,
 .fl-block > .fl-into-next {
-  margin-top: clamp(12px, 2vh, 20px);
+  margin-top: var(--fl-line-gap);
   max-width: 30ch;
+}
+/* Even at the largest display size, the rising title's mask must end
+   before the first line of copy. Keep the room for its descenders. */
+.fl-block .fl-view-name.fl-rise[data-at] {
+  margin-bottom: max(-0.2em, calc(-1 * var(--fl-line-gap)));
 }
 .fl-block > .fl-meta {
   margin-top: clamp(8px, 1.2vh, 12px);
@@ -869,6 +875,19 @@ html[data-picture] .flight-root > .fl-poster {
 .fl-fork-words > .fl-line {
   max-width: 38ch;
 }
+/* On a phone the two download counts wrap. Shorten the branches of
+   the switch so the title stays on the near bank, clear of the stream. */
+@media (max-width: 480px) {
+  .fl-fork-words {
+    --fl-line-gap: var(--s-2);
+  }
+  .fl-fork-words > :is(.fl-meta, .fl-fork) {
+    margin-top: var(--s-2);
+  }
+  .fl-fork-words .fl-gates {
+    height: var(--s-4);
+  }
+}
 /* What a caption counts stands beside its name, in the same face: the figure is on the thing it counts. */
 .fl-call-n {
   margin-left: 0.5em;
@@ -928,7 +947,8 @@ html[data-picture] .flight-root > .fl-poster {
     grid-column: 2;
     grid-row: 1 / 3;
     align-self: end;
-    height: calc(5 * (var(--fl-cap) * 1.25 + 2px) + 4 * 5px);
+    /* One line plus the label's padding for each live repository. */
+    height: calc(var(--fl-rows) * (var(--fl-cap) * 1.25 + 2px + var(--fl-list-gap)) - var(--fl-list-gap));
   }
 }
 /* (On the narrowest phones the longest name does not fit beside the count: the list stands under what it counts.) */

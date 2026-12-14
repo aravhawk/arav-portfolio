@@ -22,13 +22,12 @@
  * every pixel of scroll and never steps. The shading pass takes the result
  * as uniforms: nothing here is worked out per pixel.
  *
- * `dayAt` (camera.ts) is still the flight's own clock, 0..1, and the sound
- * still reads it: whoever knows only the clock (the sound) gets the hour
- * that clock stands for.
+ * The aurora follows the light's clock. The sound reads its strength
+ * and bearing directly from moments.ts without loading this table.
  */
 
 import { LIGHT_END as END_AT, SECTIONS, LIGHT_SETTLE as SETTLE_AT, dayAt, dayOnLight, lightAt, stillStops } from './camera';
-import { HERO_SUN } from './moments';
+import { AURORA_AZ, HERO_SUN, auroraAt, hourPositions } from './moments';
 import { SUN } from './shaders/terrain';
 
 type V3 = [number, number, number];
@@ -188,11 +187,6 @@ const MORNING: Key = {
   dusk: 0,
   under: 1,
 };
-
-/** The calibrated heights and colours belong to hours along the whole journey.
- * Stretch the clock when the flight length changes. Every position in this file is on the light's own clock
- * (`lightAt` in camera.ts): a station laid in later moves no hour. */
-const hourPositions = [3.1, 5.6, 8.45, 11.15, 13.8, 16.6, 19.4, 22.15, 25.8, 28.3].map(hour => hour * (END_AT / 31.1));
 
 /**
  * The day, stop by stop (the light theme). The sun's bearing runs on round
@@ -503,7 +497,7 @@ function nightKeys(sunAz: number, elEnd: number): [number, Key][] {
     mid: [0.011, 0.03, 0.084],
     hor: [0.04, 0.06, 0.105],
     band: [0.05, 0.075, 0.13],
-    az: 0.225,
+    az: AURORA_AZ,
     el: -0.2,
     key: HERO_SUN.moon as unknown as V3,
     keyAz: HERO_SUN.moonAz,
@@ -687,16 +681,6 @@ function nightKeys(sunAz: number, elEnd: number): [number, Key][] {
   ];
 }
 
-/**
- * How much of the aurora the night has at a scroll position. It is seen
- * twice: over the lake, and over the rock pool, where it comes up as the
- * eye arrives and has gone before the tarn.
- */
-function auroraAt(s: number): number {
-  const bench = hourPositions[3];
-  return Math.max(1 - smooth(SECTIONS.hero, SECTIONS.hero + 0.6, s), smooth(bench - 1.6, bench - 0.5, s) * (1 - smooth(bench + 0.75, bench + 1.6, s)));
-}
-
 /** The scroll position the flight's clock stands for (the clock stands still over the lake: there it is the lake's own hour). */
 function scrollOf(day: number): number {
   if (day <= 0) return 0;
@@ -745,7 +729,7 @@ function keysOf(r: number[], night: number): SkyKeys {
   };
 }
 
-/** A theme's keys laid out as rows, kept for the few sets of measures they are asked with (the picture's, the sound's). */
+/** A theme's keys laid out as rows, kept for the few sets of measures they are asked with. */
 interface Table {
   theme: number;
   sunAz: number;
@@ -771,7 +755,7 @@ function table(theme: number, sunAz: number, ridge: number, elEnd: number): Tabl
  * at the ending).
  * @param sunAz where the sun stands at the end, radians from +y toward +x
  * @param ridge how high the ranges stand there, radians
- * @param at the scroll position, in screens, where it is known (the picture knows it; the sound knows only the clock)
+ * @param at the scroll position, in screens, where it is known
  */
 export function skyAt(theme: number, day: number, lift: number, sunAz: number, ridge: number, at?: number): SkyKeys {
   // The sun waits behind the ranges, its upper edge just under the crest, and clears it when the camera settles:

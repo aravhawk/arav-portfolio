@@ -1,15 +1,13 @@
-import { BASIN_OBJECT, CONFLUENCE, ROCK_POOL, TARN_OBJECT } from './shaders/river-stations';
 import { paintLake, paintReach, paintBasin, paintConfluence, paintPool, paintTarn, paintShallows, paintDam, paintKettle, paintLattice, paintCanyon, paintDelta } from './geography';
 import type { BedPainter } from './bed';
-import { COLUMNS, DAM_ICE, DAM_WATER, LATTICE_ICE, CANYON_ICE } from './shaders/stations';
-import { VAULT_ICE } from './shaders/vault';
+import type { shaderSources } from './shaders/subjects';
 import { boxInView, projectPoint, type Box, type Rect } from './projection';
 import type { Basis, Key, Move, Pose, V3 } from './camera';
 import { BENDS, BOARD_DEPTH, FACE, SHEET, boardSpan, sheetCols, CANYON, COLS, CONF_Y, DAM, DY, KETTLE, LATTICE, LIP, POOL, SHARDS, SLAB, T2, TARN, TARN_BAY, VAULT, VAULT_GROUND, lipY } from './geography';
 
 type FrameMove = (at: Pose, x: number, y: number, push: number, arc: number, rise: number, z?: number) => Move;
 export interface CameraContext {
-  aspect: number; upright: boolean; band: boolean; g: number;
+  aspect: number; height: number; upright: boolean; band: boolean; g: number;
   start: number; stop: number; end: number;
   move: FrameMove;
   holdKeys: (m: Move, stop: number, before?: number) => Key[];
@@ -69,9 +67,11 @@ const POOL_BOX: Box = [
  * shade or its light is looked for: a ray that meets such a place passes through the box's foot.
  */
 // The seracs: themselves, and the water and bank within `rect` of them (columns: `abs(pwp.x - 1340.0) < 800.0 && abs(pwp.y - COL_Y) < 560.0`).
+// In columns(), the broad rectangle only tests the ray's intersection
+// with water. All above-water geometry is in the tighter COLS_DEEP box.
 const COLS_BOX: Box = [
   [1340 - 830, COLS.y - 590, WATER_LOW],
-  [1340 + 830, COLS.y + 590, COLS.hMax * 1.25 + 40],
+  [1340 + 830, COLS.y + 590, 0],
 ];
 // (And a serac is looked for along the whole of a ray, under the water too: a ray that would meet one below the water
 // is given the seracs' long shade on the water it meets first, wherever that is (columns: `best > tw`). So every pixel
@@ -168,7 +168,7 @@ export interface Subject {
   combine?: boolean;
   silhouette?: (cam: Basis, aspect: number) => Rect | null;
   /** A named GLSL function. Custom objects receive (colour, world ray, scroll progress). */
-  shader: { source: string; fn: string };
+  shader: { source: keyof typeof shaderSources; fn: string };
   /** Existing objects whose rays also affect the ground, media or water pass. */
   pass?: 'slab' | 'confluence' | 'pool' | 'shards' | 'columns' | 'dam' | 'lattice' | 'canyon';
   proximity?: { lane: 0 | 1 | 2 | 3; x: number; y: number; from: number; to: number };
@@ -351,7 +351,7 @@ export const FLIGHT = [
       silhouette: (cam, aspect) => {
         const frame = slabInFrame(cam, aspect);
         return frame.behind === 0 ? frame.box : null;
-      }, shader: { source: BASIN_OBJECT, fn: 'slabHit' } },
+      }, shader: { source: 'BASIN_OBJECT', fn: 'slabHit' } },
     project: 'infiniview',
     hold: { name: 'Infiniview' },
     camera: ({ stop, end, upright, move, holdKeys }) => upright ? [
@@ -371,7 +371,7 @@ export const FLIGHT = [
   {
     steps: { eyebrow: -1.3 },
     id: 'upstream', paint: paintConfluence, rail: 'Open source', length: 2.8, offset: 1.25, kind: 'figure', layout: 'contributions',
-    subject: { bit: 4, define: 'F_CONF', boxes: [CONF_RIVER_BOX], pass: 'confluence', wholeWhen: confNearCam, combine: true, shader: { source: CONFLUENCE, fn: 'confLift' } },
+    subject: { bit: 4, define: 'F_CONF', boxes: [CONF_RIVER_BOX], pass: 'confluence', wholeWhen: confNearCam, combine: true, shader: { source: 'CONFLUENCE', fn: 'confLift' } },
     project: 'open-source',
     hold: { name: 'Upstream' },
     camera: ({ start, stop, aspect, upright, band, move, holdKeys }) => upright ? [
@@ -389,7 +389,7 @@ export const FLIGHT = [
   },
   {
     id: 'bench', paint: paintPool, rail: 'Kilo Bench', length: 2.6, offset: 1.15, kind: 'title', layout: 'table',
-    subject: { bit: 8, define: 'F_POOL', boxes: [POOL_BOX], pass: 'pool', wholeWhen: poolNearCam, combine: true, shader: { source: ROCK_POOL, fn: 'rockHit' } },
+    subject: { bit: 8, define: 'F_POOL', boxes: [POOL_BOX], pass: 'pool', wholeWhen: poolNearCam, combine: true, shader: { source: 'ROCK_POOL', fn: 'rockHit' } },
     project: 'kilo-bench',
     hold: { name: 'Kilo Bench' },
     camera: ({ start, stop, aspect, upright, move, holdKeys }) => upright ? [
@@ -404,18 +404,23 @@ export const FLIGHT = [
     ],
   },
   {
-    // A beat of words alone, in the run from the pool to the tarn (Ask Around: the world has no place for it yet).
-    // No subject, no paint and no camera key: the eye goes on between its neighbours' keys, over this much more scroll.
+    // Ask Around takes its view from the run between the pool and the tarn.
+    // The flight runs between its neighbours’ keys. The project page looks along the stream that links them.
     // (Its words stand on the bank the eye is flying over, and only while that bank's snow lies under them: they come once
     // the pool's rim has passed and have left before the tarn's water reaches them.)
     // (Measured with scripts/titles-test.mts: that stretch is about half a screen at this pace. Its label leads, as a station's does.)
     steps: { eyebrow: -0.75, title: -0.25, line: -0.17, leave: 0.25 },
-    id: 'around', rail: 'Ask Around', length: 1.3, offset: 0.45, kind: 'section', layout: 'beat',
-    camera: () => [],
+    id: 'around', project: 'ask-around', rail: 'Ask Around', length: 1.3, offset: 0.45, kind: 'section', layout: 'beat',
+    camera: ({ band, upright, stop, move, holdKeys }) => band ? holdKeys(move(
+      upright
+        ? { pos: [1640, 9530 + DY, 165], aim: [1540, 10100 + DY, 22], fov: 55 }
+        : { pos: [1730, 9470 + DY, 160], aim: [1530, 10100 + DY, -78], fov: 51 },
+      0.6, 0.62, 0.16, 5, 0,
+    ), stop, 0.25) : [],
   },
   {
     id: 'bridge', paint: paintTarn, rail: 'Agent Bridge', length: 2.8, offset: 1.2, kind: 'title', layout: 'film',
-    subject: { bit: 16, define: 'F_SHARDS', boxes: [SHARDS_BOX], pass: 'shards', visible: tarnNear, shader: { source: TARN_OBJECT, fn: 'shardHit' } },
+    subject: { bit: 16, define: 'F_SHARDS', boxes: [SHARDS_BOX], pass: 'shards', visible: tarnNear, shader: { source: 'TARN_OBJECT', fn: 'shardHit' } },
     project: 'agent-bridge',
     hold: { name: 'Agent Bridge' },
     camera: ({ start, stop, aspect, upright, band, move, holdKeys }) => upright ? [
@@ -433,7 +438,7 @@ export const FLIGHT = [
   {
     steps: { eyebrow: -1.3 },
     id: 'models', paint: paintShallows, rail: 'Open models', length: 2.8, offset: 1.2, kind: 'figure', layout: 'downloads',
-    subject: { bit: 32, define: 'F_COLS', boxes: [COLS_BOX, COLS_DEEP], pass: 'columns', proximity: { lane: 0, x: 1340, y: COLS.y, from: 1750, to: 2350 }, shader: { source: COLUMNS, fn: 'columns' } },
+    subject: { bit: 32, define: 'F_COLS', boxes: [COLS_BOX, COLS_DEEP], pass: 'columns', proximity: { lane: 0, x: 1340, y: COLS.y, from: 1750, to: 2350 }, shader: { source: 'COLUMNS', fn: 'columns' } },
     project: 'ollama',
     bandLift: 0.1,
     hold: { name: 'Open models' },
@@ -454,15 +459,15 @@ export const FLIGHT = [
   {
     steps: { eyebrow: -1.3, title: -0.45, line: -0.32, meta: -0.2 },
     id: 'fork', paint: paintDam, rail: 'cc-switch', length: 2.8, offset: 1.2, kind: 'title', layout: 'switch',
-    subject: { bit: 64, define: 'F_DAM', boxes: [DAM_BOX], pass: 'dam', proximity: { lane: 1, x: 1300, y: DAM.y, from: 3300, to: 4000 }, shader: { source: [DAM_ICE, DAM_WATER].join('\n'), fn: 'dam' } },
+    subject: { bit: 64, define: 'F_DAM', boxes: [DAM_BOX], pass: 'dam', proximity: { lane: 1, x: 1300, y: DAM.y, from: 3300, to: 4000 }, shader: { source: 'DAM', fn: 'dam' } },
     project: 'cc-switch',
     hold: { name: 'cc-switch', before: 0.45 },
-    camera: ({ start, stop, end, upright, move, holdKeys }) => upright ? [
+    camera: ({ start, stop, end, height, upright, move, holdKeys }) => upright ? [
       // (Wide of its east end and well over it, already looking back: the wall is never an edge sliding past the lens.)
       { s: start + 0.38, pos: [2330, T2 + 3420, 720], aim: [1340, T2 + 2850, 0], fov: 60 },
       // From the east bank below it: the dam across the frame, its three sluices, the channels running out toward the eye; the bank at the foot.
-      // (Further out on the bank, so the running channel passes above the words and snow lies under them.)
-      ...holdKeys(move({ pos: [2520, T2 + 4380, 900], aim: [1330, T2 + 2960, 0], fov: 62 }, 0.5, 0.56, 0.145, 3, 0), stop, 0.45),
+      // A short phone needs more near bank for the switch and its two counts. Tip the eye down as the frame shortens.
+      ...holdKeys(move({ pos: [2520, T2 + 4380, 900], aim: [1330, T2 + 2960, -Math.min(380, Math.max(0, (832 - height) * 2))], fov: 62 }, 0.5, 0.56, 0.145, 3, 0), stop, 0.45),
       // Across the three channels where they meet, turning with the water to look down the river again.
       { s: end - 0.2, pos: [1400, T2 + 3620, 700], aim: [700, T2 + 3720, 0], fov: 60 },
     ] : [
@@ -483,7 +488,7 @@ export const FLIGHT = [
       bit: 4096, define: 'F_VAULT', reach: 2900, boxes: [VAULT_BOX],
       // (The rime begins to clear as the block's name sets, and the last sliver is lit as the frame composes.)
       event: [0.45, 1.3],
-      shader: { source: VAULT_ICE, fn: 'vaultIce' },
+      shader: { source: 'VAULT_ICE', fn: 'vaultIce' },
     },
     project: 'envfetch',
     hold: { name: 'envfetch' },
@@ -498,7 +503,7 @@ export const FLIGHT = [
   },
   {
     id: 'lattice', paint: paintLattice, rail: 'TensorPoW', length: 2.6, offset: 1.15, kind: 'title', layout: 'pool',
-    subject: { bit: 128, define: 'F_LAT', boxes: [LAT_BOX], pass: 'lattice', proximity: { lane: 2, x: LATTICE.x, y: LATTICE.y, from: 2300, to: 2900 }, shader: { source: LATTICE_ICE, fn: 'lattice' } },
+    subject: { bit: 128, define: 'F_LAT', boxes: [LAT_BOX], pass: 'lattice', proximity: { lane: 2, x: LATTICE.x, y: LATTICE.y, from: 2300, to: 2900 }, shader: { source: 'LATTICE_ICE', fn: 'lattice' } },
     project: 'tensorpow',
     bandLift: 0.05,
     hold: { name: 'TensorPoW' },
@@ -515,7 +520,7 @@ export const FLIGHT = [
   {
     steps: { eyebrow: -2.15, leave: 0.75 },
     id: 'canyon', paint: paintCanyon, rail: 'RydAR', length: 3.6, offset: 2.2, kind: 'title', layout: 'wall',
-    subject: { bit: 256, define: 'F_CANYON', boxes: [CANYON_BOX], pass: 'canyon', proximity: { lane: 3, x: 1700, y: (CANYON.y0 + CANYON.y1) / 2, from: 3700, to: 4600 }, shader: { source: CANYON_ICE, fn: 'canyon' } },
+    subject: { bit: 256, define: 'F_CANYON', boxes: [CANYON_BOX], pass: 'canyon', proximity: { lane: 3, x: 1700, y: (CANYON.y0 + CANYON.y1) / 2, from: 3700, to: 4600 }, shader: { source: 'CANYON_ICE', fn: 'canyon' } },
     project: 'rydar',
     hold: { name: 'RydAR', after: 0.6 },
     camera: ({ start, upright, g }) => upright ? [

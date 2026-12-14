@@ -4,6 +4,7 @@
  * flight a matter of frames instead of time?
  *
  *   NODE_PATH=<playwright modules> node scripts/flight-rate-check.mts <base url> <out dir>
+ * Pass `--headless` to use the Chromium channel without a window.
  *
  * The page's one frame loop (src/lib/frame.ts) is driven through
  * `requestAnimationFrame`. Here that is replaced: on every real frame the
@@ -17,11 +18,10 @@
  * long the entrance takes, how fast the picture's clock runs, when the
  * camera is called travelling and when the resolution is back.
  */
-import { createRequire } from 'node:module';
+import { launchFlight } from './lib/flight-chromium.mts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 const [base, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 
@@ -55,7 +55,7 @@ function pace(hz) {
 }
 
 async function visit(hz) {
-  const browser = await chromium.launch({ headless: false, args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
+  const browser = await launchFlight(process.argv.includes('--headless'));
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: 'light' });
   await ctx.addInitScript(pace, hz);
   const page = await ctx.newPage();

@@ -779,9 +779,6 @@
   }
 }
 @media (max-width: 719px) {
-  .next-link {
-    height: min(123.08vw, 560px);
-  }
   .next-band,
   :root[data-theme='dark'] .next-band.next-dark {
     display: none;
@@ -797,14 +794,29 @@
     padding-bottom: clamp(36px, 12vw, 56px);
   }
 }
-/* On a phone a block with a long line stands taller than the calm its picture was taken with, and its top line
-   ("Next") would stand on the scene: the same soft veil of the ground's tone, from the foot. */
-@media (max-width: 719px) {
+/* On a narrow phone the next project's summary can wrap to four lines.
+   Leave the subject (including the table in the pool) above the label.
+   Let the words extend onto the page below the photograph when needed. */
+@media screen and (max-width: 719px) and (forced-colors: none) {
+  .next-link {
+    --next-height: min(123.08vw, 560px);
+    height: auto;
+  }
+  .next:not(.next-type) .next-words {
+    position: relative;
+    min-height: var(--next-height);
+    padding-top: calc(0.56 * var(--next-height));
+  }
+  .next-view {
+    height: var(--next-height);
+    -webkit-mask-image: linear-gradient(transparent, #000 48px, #000 64%, transparent);
+    mask-image: linear-gradient(transparent, #000 48px, #000 64%, transparent);
+  }
   .next-view::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(to top, var(--veil) 0%, var(--veil) 42%, transparent 74%);
+    background: linear-gradient(to top, var(--veil) 0%, var(--veil) 34%, transparent 47%);
     opacity: 0.8;
     pointer-events: none;
   }

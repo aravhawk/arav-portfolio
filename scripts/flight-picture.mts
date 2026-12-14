@@ -203,6 +203,7 @@ async function capture() {
               f.holdEntrance(8);
               scrollTo(0, Math.round(s * f.state().unit));
               f.holdPose(f.poseAt(s));
+              window.__was = null;
             },
             [s, scale],
           );
@@ -216,15 +217,24 @@ async function capture() {
               // (A frame has been drawn from this position's own camera: while the driver builds a program none is.)
               const want = f.poseAt(s).pos;
               if (!a || a.cam.pos.some((v, i) => Math.abs(v - want[i]) > 1e-6)) return false;
+              const { unit, s: actual } = f.state();
+              if (Math.abs(s - actual) * unit > 1 || a === window.__was?.args) return false;
               if (!e.standsReady(a.cam, a.aspect, e.needs(a.cam, a.aspect))) return false;
               // (And the bare ice before the first frame's words follows them over a moment: that has settled too.)
               const now = JSON.stringify([a.at.box, a.at.boxK, a.at.cap, a.at.capK, Array.from(e.nameWords)]);
-              const same = now === window.__was && (a.at.boxK === 0 || a.at.boxK === 1) && ((a.at.capK ?? 0) === 0 || a.at.capK === 1);
-              window.__was = now;
-              return same;
+              // A wall-clock poll can see one frame twice under GPU load,
+              // including the one unshaded frame between two blocks. Wait
+              // for the same settled lighting across distinct engine frames.
+              const last = window.__was;
+              const same = last?.value === now;
+              const since = same ? last.since : performance.now();
+              const frames = same ? last.frames + 1 : 1;
+              window.__was = { args: a, value: now, since, frames };
+              return frames >= 4 && performance.now() - since >= 200
+                && (a.at.boxK === 0 || a.at.boxK === 1) && ((a.at.capK ?? 0) === 0 || a.at.capK === 1);
             },
             s,
-            { timeout: 120000, polling: 200 },
+            { timeout: 120000, polling: 'raf' },
           );
           const url = await page.evaluate(() => {
             const e = window.__flight.engine;
