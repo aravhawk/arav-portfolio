@@ -9,7 +9,7 @@
  * Re-run it whenever the home page's picture changes, against a running
  * server (a production build photographs best):
  *
- *   NODE_PATH=.tools/node_modules node scripts/capture-og.mjs --base http://localhost:3166
+ *   NODE_PATH=.tools/node_modules node scripts/capture-og.mts --base http://localhost:3166
  *
  * Nothing here is a typed-in scroll position. Each station is found on the
  * page: the section (`data-fl`) that holds the link to that project's page,
@@ -83,8 +83,8 @@ async function open(width) {
 const readSections = (page) =>
   page.evaluate(() => {
     const unit = window.__flight.state().unit;
-    return Array.from(document.querySelectorAll('[data-fl]')).map((sec) => {
-      const words = sec.querySelector('[data-fl-from]');
+    return Array.from(document.querySelectorAll<HTMLElement>('[data-fl]')).map((sec) => {
+      const words = sec.querySelector<HTMLElement>('[data-fl-from]');
       const top = sec.offsetTop / unit;
       return {
         unit,

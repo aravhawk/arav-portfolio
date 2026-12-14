@@ -135,7 +135,7 @@ light, told twice by the same reports:
   flight cannot mount, `loadDrop` lets the page go; if its script never
   arrives, `armLoad`'s own timer does; if a step never reports again,
   the timer in `loadStep` does.
-- `scripts/loader-film.mjs` films it (cold, `--warm`, `--reduced`,
+- `scripts/loader-film.mts` films it (cold, `--warm`, `--reduced`,
   `--scroll`, `--noscript`).
 
 ## The words
@@ -187,6 +187,6 @@ Change log: 2026-11-22 R3: `lightAt`; a registered subject with no pass of its o
 
 Change log: 2026-11-22 R2: the pace; programs built behind the still and at rest only.
 
-Measure projected callout rings and label intersections against the camera uniforms submitted to WebGL with `NODE_PATH=<Playwright node_modules> node scripts/callout-check.mjs http://localhost:3189 .tools/out/b3/callouts`.
+Measure projected callout rings and label intersections against the camera uniforms submitted to WebGL with `NODE_PATH=<Playwright node_modules> node scripts/callout-check.mts http://localhost:3189 .tools/out/b3/callouts`.
 
 Change log: 2026-11-22 L1: the loading sequence. Second pass: the grade, the readout set large.

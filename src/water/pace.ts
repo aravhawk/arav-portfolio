@@ -19,7 +19,7 @@
  * take 5 at full speed, and a governor that trusts it lowers the resolution
  * for nothing (measured: that is what an earlier one did). It is worked out:
  * the cost of a frame at each quarter screen of the flight was measured on
- * one GPU (cost-map.json, made by scripts/flight-frame-cost.mjs), and how
+ * one GPU (cost-map.json, made by scripts/flight-frame-cost.mts), and how
  * fast this device is against that one is measured once, behind the still,
  * by drawing the scene a few times and waiting for the GPU (`speed`). After
  * that only missed frames correct it.

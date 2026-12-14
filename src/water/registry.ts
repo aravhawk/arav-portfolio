@@ -408,7 +408,7 @@ export const FLIGHT = [
     // No subject, no paint and no camera key: the eye goes on between its neighbours' keys, over this much more scroll.
     // (Its words stand on the bank the eye is flying over, and only while that bank's snow lies under them: they come once
     // the pool's rim has passed and have left before the tarn's water reaches them.)
-    // (Measured with scripts/titles-test.mjs: that stretch is about half a screen at this pace. Its label leads, as a station's does.)
+    // (Measured with scripts/titles-test.mts: that stretch is about half a screen at this pace. Its label leads, as a station's does.)
     steps: { eyebrow: -0.75, title: -0.25, line: -0.17, leave: 0.25 },
     id: 'around', rail: 'Ask Around', length: 1.3, offset: 0.45, kind: 'section', layout: 'beat',
     camera: () => [],

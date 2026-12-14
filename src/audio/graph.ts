@@ -22,7 +22,7 @@ import { type Water, makeWater } from './water';
 
 /**
  * The whole mix's level, ahead of the compressor. Sound is on unless the reader mutes it, so the site has one
- * loudness and it is measured: a walk through the page (scripts/audio-check.mjs, the `walk` scene) comes to about
+ * loudness and it is measured: a walk through the page (scripts/audio-check.mts, the `walk` scene) comes to about
  * -23 LUFS integrated, the level broadcast speech is set at, and the ceiling keeps every peak under -3 dBTP.
  */
 const MASTER = 1.6;

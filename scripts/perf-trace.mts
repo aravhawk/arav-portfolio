@@ -14,7 +14,7 @@
  * wheel events were sent: every profile goes from the top to the very foot
  * of the page at reading speed (about `--speed` screens a second).
  *
- *   NODE_PATH=.tools/node_modules node scripts/perf-trace.mjs \
+ *   NODE_PATH=.tools/node_modules node scripts/perf-trace.mts \
  *     --base http://localhost:3142 --out .tools/out/traces
  *
  * Options: --path /  --profile 1728 (a part of a profile's name)  --speed 0.8
@@ -92,7 +92,7 @@ function instrument() {
       log.at.push(scrollY / innerHeight);
     }
     last = t;
-    const c = document.querySelector('.water-canvas, .flight-canvas');
+    const c = document.querySelector<HTMLCanvasElement>('.water-canvas, .flight-canvas');
     if (c) log.sizes.push(c.width * 10000 + c.height);
     // When the picture first stood on the page.
     if (!log.on && document.documentElement.dataset.flight === 'on') log.on = Math.round(t);
@@ -253,7 +253,7 @@ for (const prof of PROFILES) {
     screens[k].worst = Math.max(screens[k].worst, perf.frames[i]);
   }
   const perScreen = Array.from(screens, (v, k) => (v ? `${k}:${v.over25}/${v.frames}` : `${k}:-`)).join(' ');
-  const sizes = [...new Set(perf.sizes)].map((v) => `${Math.floor(v / 10000)}x${v % 10000}`);
+  const sizes = [...new Set<number>(perf.sizes)].map((v) => `${Math.floor(v / 10000)}x${v % 10000}`);
 
   // GPU time: sum of GPU task durations in the trace, per rendered frame.
   let gpuMicros = 0;

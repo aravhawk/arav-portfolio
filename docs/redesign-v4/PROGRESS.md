@@ -115,7 +115,7 @@ section I, haptics.
 
 ### 3. Content and metrics
 - [x] `content-sources.md`, `lib/metrics`, snapshot, refresh script, weekly workflow, tests, `metrics.md`
-- [ ] Refresh the snapshot on ship (`node scripts/refresh-metrics.mjs`)
+- [ ] Refresh the snapshot on ship (`node scripts/refresh-metrics.mts`)
 
 ### 4. Build
 - [x] Water engine, home, /work, project pages, blog shell, states, theme, haptics, reduced motion
@@ -445,7 +445,7 @@ effects, as igloo.inc and other award sites have.
   page as one world seen through a travelling perspective camera (frozen
   lake under a sky, melt and descent, the statement on the bank, the
   Infiniview slab in its basin with its reflection, hand-over to the
-  existing ending), plus `scripts/legibility-test.mjs` (contrast behind
+  existing ending), plus `scripts/legibility-test.mts` (contrast behind
   every line of text at 40 or more scroll positions, both themes). The
   shipped home page is untouched until the prototype is judged.
 - 2026-11-16 11:40 CT. K7 done and pushed (`222d41c`, signed). Its run sat
@@ -698,7 +698,7 @@ typecheck and tests, ran the merged build in a browser, and pushed.
 
 | helper | commits on the branch | what landed | what its author says is still short |
 | --- | --- | --- | --- |
-| W6 cards | `e3f6792` to `a52c801` | every route's sharing card is its words over the real picture (photographed by `scripts/capture-og.mjs`); arav.pro in every canonical, `og:url`, sitemap, robots, feed and JSON-LD through one constant; 308s from the old domains; favicon, apple-touch-icon, `theme-color` | cards must be re-photographed after the picture settles; two cards set words over their subject |
+| W6 cards | `e3f6792` to `a52c801` | every route's sharing card is its words over the real picture (photographed by `scripts/capture-og.mts`); arav.pro in every canonical, `og:url`, sitemap, robots, feed and JSON-LD through one constant; 308s from the old domains; favicon, apple-touch-icon, `theme-color` | cards must be re-photographed after the picture settles; two cards set words over their subject |
 | W1 hero | `b6bbabe` to `0c951d5` | the name's water mirrors sky and ranges with a glitter path and plates afloat; thicker sheet; swept ice toward the far shore; a bent far coast; the sheet breaks along wandering fractures into plates of every size; torn foam and white water on the river | at 320 px the name can still be read as lettering; the name's pool becomes a clean capsule in the melt; square shallows at the outlet |
 | W5 sound | `103ee05` to `e3b23af` | a study of igloo.inc, lusion.co, activetheory.net and unseen.co by instrumenting Web Audio; a generative piece in one key (B minor to D major at the dawn) with voice-leading; wind, water, cracks, drips, the shards' call and answer, the lattice's arpeggio, the gates and the dawn bells all steered from the picture's state each frame through `src/lib/signals.ts`; no audio files; nothing loads until turned on; 26 rendered scenes measured; 41 new tests | nobody has listened; 16 of 235 frame-driven moments later than one frame; a long task at turn-on; water is a loop |
 | W2 stations 1 to 4 | `3a27146` to `8819d8d` | the block stands in its basin's water with an interior and breaking waves; seven falls over an ice cliff sized by merged pull requests; the leaderboard cropped and larger in a pool with stones and an ice rim; shards in real ice with a bent mirror image | the block is a clean box; the cliff is one plane; Kilo Bench's table text is 9 px; day shards are pastel |
@@ -802,7 +802,7 @@ Done by Kilo in code mode while the orchestrator thread was paused. Briefs: `.to
 ### Tests
 
 - `pnpm lint`, `pnpm typecheck`: clean after each task. `pnpm test`: 15 files, 296 tests pass (3 new in `tests/water/words.test.ts`). `pnpm build`: passes after each task.
-- New `scripts/words-test.mjs` (rendered page, 80 scroll positions, each looked at in transit and at rest): 0 faults at 1440, 768 and 390 in both themes on the production build. Before the change: 41 faults at 1440 light, 58 at 390 dark (intersections, captions cut short, the nav at nine different heights).
+- New `scripts/words-test.mts` (rendered page, 80 scroll positions, each looked at in transit and at rest): 0 faults at 1440, 768 and 390 in both themes on the production build. Before the change: 41 faults at 1440 light, 58 at 390 dark (intersections, captions cut short, the nav at nine different heights).
 - R3b: all 11 inner routes at 320, 390, 768, 1440, 1920: status 200, no sideways scroll, no console errors, no visible text under 12 px in the page body.
 
 ### R3a: what was done
@@ -838,7 +838,7 @@ Not done from the brief:
 - Item 2 (titles on one calm surface): placements were moved, but the luminance-spread measurement behind each title was not written or run. By eye at 1440 light, Infiniview's last letters and arrow still touch the pool rim and Agent Bridge's line still runs over the far ridge.
 - Item 6 (the dead frame in the melt): tried pinning the statement early, it sat over the breaking ice and was reverted. Positions without copy at rest: 11 of 80 (brief asks for 3 or fewer).
 - Item 7 (3,202 against 3,203 between captures): not investigated.
-- Legibility test (`scripts/legibility-test.mjs`): 1440 and 390 light pass. Dark still fails on captions over the lit river: at 1440 "XcodeBenchmark" 3.82 and "openbridge" 3.94 (Upstream), "gemma4" 4.24 and once "qwen3.5-opus-4.6" 2.31 (Open models); at 390 "llama4" 4.37 once. These were measured before the last halo and caption-window changes and not rerun at 1440 dark. The brief forbids a chip, so this needs the scene to supply the calm.
+- Legibility test (`scripts/legibility-test.mts`): 1440 and 390 light pass. Dark still fails on captions over the lit river: at 1440 "XcodeBenchmark" 3.82 and "openbridge" 3.94 (Upstream), "gemma4" 4.24 and once "qwen3.5-opus-4.6" 2.31 (Open models); at 390 "llama4" 4.37 once. These were measured before the last halo and caption-window changes and not rerun at 1440 dark. The brief forbids a chip, so this needs the scene to supply the calm.
 - Not run: 320, 768, 2560 legibility; reduced motion beyond one capture; no-WebGL page; keyboard order; WebKit and Firefox; `checks.js` word count.
 
 ### For Fable review
@@ -905,7 +905,7 @@ Fixed here:
 | --- | --- |
 | `e48c87d` | the one failing gate: before dawn the captions tied to their points (Upstream's seven, Open models' four) measured 3.9 to 4.3 to 1. They now have a lee of their own (the picture keeps itself readable behind them, tighter and softer than the words' lee). Worst at 1440 before dawn: 5.81 and 4.76 |
 | `755bbe5` | "3,202" on one page and "3,203" on another: each page is rebuilt on its own schedule, so two pages a few minutes apart could show a count that had ticked between. One reading an hour is now held for the whole server process; a test holds it |
-| `e2c61a6` | `scripts/titles-test.mjs`: at each station's composed frame it hides the words and measures the picture behind each title, lightest against darkest as a ratio. At 1440 by day: Infiniview 2.34, Kilo Bench 2.26, TensorPoW 2.70, RydAR 1.78 cross an edge; Upstream, Agent Bridge, Open models, cc-switch stand on one surface (1.15 to 1.28). The cure is in the picture (the bank and the wide frame's camera), so it goes to R3c and R3d, each held to this test |
+| `e2c61a6` | `scripts/titles-test.mts`: at each station's composed frame it hides the words and measures the picture behind each title, lightest against darkest as a ratio. At 1440 by day: Infiniview 2.34, Kilo Bench 2.26, TensorPoW 2.70, RydAR 1.78 cross an edge; Upstream, Agent Bridge, Open models, cc-switch stand on one surface (1.15 to 1.28). The cure is in the picture (the bank and the wide frame's camera), so it goes to R3c and R3d, each held to this test |
 | `9360b6a` and the one before | inner pages: captions a shade stronger (two on the Infiniview page measured 4.45 over the new ground); light screenshots on dark pages held to 70 percent so they sit in the night |
 
 Gates after these: lint and typecheck clean; 309 tests; the home page's
@@ -1078,7 +1078,7 @@ R3b (inner pages), then the frame-rate task.
 Eight signed commits on the branch ending at `e7063e9`, merged without
 conflict; looked at in the merged build.
 
-- A new **fill test** (`scripts/fill-test.mjs`): no screenful of an
+- A new **fill test** (`scripts/fill-test.mts`): no screenful of an
   inner page may be under a third filled. 428 screens at 1440 and 1920
   in both themes, 0 under (it began at 52 in the light theme alone).
   Layout work on cc-switch (every command annotated, "what a switch

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Rewrites content/metrics.snapshot.json from the live sources.
 //
-//   node scripts/refresh-metrics.mjs            refresh (pnpm metrics:refresh)
-//   node scripts/refresh-metrics.mjs --dry-run  print what would change, write nothing
-//   node scripts/refresh-metrics.mjs --force    accept live values that are lower than the snapshot
+//   node scripts/refresh-metrics.mts            refresh (pnpm metrics:refresh)
+//   node scripts/refresh-metrics.mts --dry-run  print what would change, write nothing
+//   node scripts/refresh-metrics.mts --force    accept live values that are lower than the snapshot
 //
 // It runs the same fetch, parse and validation code as the site
 // (src/lib/metrics/core), so there is one source of truth. No dependencies:
@@ -26,7 +26,7 @@ const MAX_LEDGER_PAGES = 5;
 
 const args = new Set(process.argv.slice(2));
 if (args.has('--help') || args.has('-h')) {
-  console.log('Usage: node scripts/refresh-metrics.mjs [--dry-run] [--force]');
+  console.log('Usage: node scripts/refresh-metrics.mts [--dry-run] [--force]');
   process.exit(0);
 }
 const dryRun = args.has('--dry-run');
@@ -49,7 +49,7 @@ async function readSnapshot() {
 }
 
 /** @param {number} value */
-const fmt = (value) => value.toLocaleString('en-US');
+const fmt = (value: number) => value.toLocaleString('en-US');
 
 /**
  * @param {string} label
@@ -57,7 +57,7 @@ const fmt = (value) => value.toLocaleString('en-US');
  * @param {number} after
  * @param {boolean} live
  */
-function line(label, before, after, live) {
+function line(label: string, before: number, after: number, live: boolean) {
   const delta = after - before;
   const change = delta === 0 ? 'unchanged' : `${delta > 0 ? '+' : ''}${fmt(delta)}`;
   console.log(`  ${label.padEnd(28)} ${fmt(after).padStart(8)}  (${change}${live ? '' : ', kept from snapshot'})`);

@@ -5,7 +5,7 @@ import { ImageResponse } from 'next/og';
 /**
  * Open Graph cards: the site's own picture with the page's words set over
  * it. The pictures are photographed from the live home page by
- * scripts/capture-og.mjs (light theme, words hidden) into public/og, with
+ * scripts/capture-og.mts (light theme, words hidden) into public/og, with
  * a manifest that says how light each one is where the words stand. The
  * home card is the first frame, the name cut through the lake's ice; every
  * other card is a station of the flight with its subject right of centre

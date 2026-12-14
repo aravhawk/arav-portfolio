@@ -2,7 +2,7 @@
  * Live metrics configuration.
  *
  * Keep this file import-free and limited to erasable TypeScript syntax:
- * scripts/refresh-metrics.mjs loads it with plain `node` (Node 24 strips the
+ * scripts/refresh-metrics.mts loads it with plain `node` (Node 24 strips the
  * types), so it is the single place both the site and the script read from.
  */
 

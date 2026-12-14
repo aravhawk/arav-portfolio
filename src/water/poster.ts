@@ -1,7 +1,7 @@
 /**
  * The first paint's still: which one a window shows. There is one to a band
  * of window shapes and to a theme (see posterBands in camera.ts and
- * scripts/capture-poster.mjs). It is chosen before the first paint by a
+ * scripts/capture-poster.mts). It is chosen before the first paint by a
  * small script in the page itself (`posterBoot`), and again by the flight's
  * stage when the page is come to from another (`pickPoster`): both write
  * the band on the document (`data-poster`) and the still's address in
