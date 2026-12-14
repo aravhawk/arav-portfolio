@@ -63,7 +63,6 @@ function collect(minOpacity) {
   const lines = [];
   const faults = [];
   const range = document.createRange();
-  let id = 0;
   for (const host of document.querySelectorAll('.fl-words[data-on], .fl-call[data-on], .nav')) {
     const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -87,7 +86,6 @@ function collect(minOpacity) {
       const unit = el.closest<HTMLElement>('.fl-call-label, .fl-fig, .fl-count, .nav-mark, .nav-links') ?? el;
       // A line that rises through a mask is only seen inside it: what the mask hides is not in the frame.
       const mask = el.closest('.fl-rise')?.getBoundingClientRect() ?? null;
-      const key = unit.dataset.wt ?? (unit.dataset.wt = String(++id));
       const cut = el.closest('.fl-call-label');
       if (cut && (cut.scrollWidth > cut.clientWidth + 1 || /…|\.\.\.$/.test(text))) faults.push({ kind: 'cut short', text });
       range.selectNodeContents(node);
@@ -102,7 +100,7 @@ function collect(minOpacity) {
         if (r.left < -0.5 || r.right > innerWidth + 0.5) faults.push({ kind: 'out of the frame', text });
         // Where ink can be: the glyph box without the room over the capitals and under the descenders.
         const h = whole.height;
-        lines.push({ key, text: text.slice(0, 36), x0: r.left, x1: r.right, y0: Math.max(r.top, whole.top + h * 0.16), y1: Math.min(r.bottom, whole.bottom - h * 0.1) });
+        lines.push({ key: unit, text: text.slice(0, 36), x0: r.left, x1: r.right, y0: Math.max(r.top, whole.top + h * 0.16), y1: Math.min(r.bottom, whole.bottom - h * 0.1) });
       }
     }
   }

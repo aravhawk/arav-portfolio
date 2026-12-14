@@ -68,12 +68,14 @@ try {
   }
   await page.waitForTimeout(1500);
   rows.push(await state('at rest, the foot'));
-  await page.screenshot({ path: join(out, `webkit-${theme}-foot.png`) });
+  // Snapshot the intervals before taking the final screenshot. A readback
+  // here can stall the compositor for several frames on a Retina display.
   const iv = await page.evaluate(() => window.__iv);
+  await page.screenshot({ path: join(out, `webkit-${theme}-foot.png`) });
   const sorted = iv.map((x) => x[0]).sort((a, b) => a - b);
   const q = (p) => sorted[Math.floor(p * (sorted.length - 1))];
   const summary = { theme, liveMs, frames: iv.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), worst: sorted[sorted.length - 1], over20: iv.filter((x) => x[0] > 20).length, over34: iv.filter((x) => x[0] > 34).length, over50: iv.filter((x) => x[0] > 50).length, scaleOnTheMove: [Math.min(...iv.map((x) => x[1])), Math.max(...iv.map((x) => x[1]))], reached: await page.evaluate(() => +(scrollY / innerHeight).toFixed(1)), errors, rows };
-  writeFileSync(join(out, `webkit-${theme}.json`), JSON.stringify(summary, null, 1));
+  writeFileSync(join(out, `webkit-${theme}.json`), JSON.stringify({ ...summary, intervals: iv }, null, 1));
   console.log(JSON.stringify({ ...summary, rows: rows.map((r) => ({ ...r, tiles: r.tiles?.length, cover: r.cover?.length })) }, null, 1));
 } finally {
   await browser.close();

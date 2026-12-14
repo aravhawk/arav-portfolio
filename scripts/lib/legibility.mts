@@ -153,8 +153,15 @@ export async function measureFlight(page, positions, { settle = 820 } = {}) {
 /** Set the theme the way the site's own switch does. */
 export async function setTheme(page, theme) {
   await page.evaluate((t) => {
+    // On an inner page the preceding pass ended at the footer. Bring
+    // its sleeping scene back on screen so it can draw the new light.
+    window.scrollTo(0, 0);
     document.documentElement.dataset.theme = t;
     window.dispatchEvent(new Event('themechange'));
   }, theme);
+  await page.waitForFunction((t) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-band="on"] .band-canvas, html[data-picture] .flight-canvas');
+    return !canvas?.dataset.light || canvas.dataset.light === t;
+  }, theme, { timeout: 15000 });
   await page.waitForTimeout(900);
 }

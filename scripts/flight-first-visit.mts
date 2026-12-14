@@ -3,7 +3,7 @@
  * A first visit to the home page, with programs the driver has never built.
  *
  *   NODE_PATH=<playwright modules> node scripts/flight-first-visit.mts <base url> <out dir>
- *     [--theme light|dark] [--profile wide|phone] [--speed 0.8] [--wait 3000] [--warm]
+ *     [--theme light|dark] [--profile wide|phone] [--speed 0.8] [--wait 3000] [--warm] [--headless]
  *
  * Every fragment shader is given an unreachable branch with a literal of its
  * own, so the driver's store of built programs has none of them (a harness
@@ -16,11 +16,10 @@
  * anything. `--warm` leaves the shaders alone and visits twice: the second
  * visit is the returning reader's.
  */
-import { createRequire } from 'node:module';
+import { coldShaders, launchFlight } from './lib/flight-chromium.mts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 const [base, out, ...rest] = process.argv.slice(2);
 const arg = (name, def) => {
   const i = rest.indexOf(`--${name}`);
@@ -57,21 +56,11 @@ function instrument() {
   }
 }
 
-const browser = await chromium.launch({ headless: false, args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
+const browser = await launchFlight(process.argv.includes('--headless'));
 const rows = [];
 try {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: theme, isMobile: phone, hasTouch: phone });
-  if (!warm) {
-    await ctx.addInitScript((seed) => {
-      let n = seed;
-      const proto = WebGL2RenderingContext.prototype;
-      const original = proto.shaderSource;
-      proto.shaderSource = function (shader, source) {
-        if (this.getShaderParameter(shader, this.SHADER_TYPE) === this.FRAGMENT_SHADER) source = source.replace(/void main\(\)\s*\{/, (body) => body + 'if(gl_FragCoord.x > ' + ++n + '.0) discard;');
-        return original.call(this, shader, source);
-      };
-    }, 100000 + Math.floor(Math.random() * 8000000));
-  }
+  if (!warm) await ctx.addInitScript(coldShaders, 100000 + Math.floor(Math.random() * 8000000));
   await ctx.addInitScript(instrument);
   for (const visit of warm ? ['first', 'again'] : ['cold']) {
     const page = await ctx.newPage();

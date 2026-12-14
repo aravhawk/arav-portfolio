@@ -4,7 +4,7 @@
  *
  *   NODE_PATH=<playwright modules> node scripts/flight-frame-cost.mts <url> <output directory>
  *     [--governed] [--stops light:1.5,dark:28] [--repeat 7] [--step 0.25] [--size wide,tall] [--theme light,dark]
- *     [--base 8.33] [--speed 0.5] [--lean 0] [--map src/water/cost-map.json]
+ *     [--base 8.33] [--speed 0.5] [--lean 0] [--headless] [--map src/water/cost-map.json]
  *
  * Each row times one complete engine callback (simulation, scene, the glow)
  * with a drained queue and a hardware timer query, on the real GPU at a
@@ -32,11 +32,10 @@
  * use `--repeat 3` or more. `--stops` times only the named stops, `--repeat` times each that often
  * and keeps the median (for comparing two builds at the dearest places).
  */
-import { createRequire } from 'node:module';
+import { launchFlight } from './lib/flight-chromium.mts';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 const [url, directory, ...rest] = process.argv.slice(2);
 const arg = (name, def) => {
   const i = rest.indexOf(`--${name}`);
@@ -110,7 +109,7 @@ function timeFrame([count, live]) {
   })();
 }
 
-const browser = await chromium.launch({ headless: false, args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
+const browser = await launchFlight(process.argv.includes('--headless'));
 try {
   for (const size of sizes) {
     const [width, height] = SIZES[size];

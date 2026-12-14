@@ -26,6 +26,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mailScheme } from './lib/mail-scheme.mts';
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -44,22 +45,24 @@ const SIGNS = [AT, '%40', '&#64;', '&#x40;', '&commat;', '\\u0040', '\\x40', ' a
 const NEEDLES = [
   ...SIGNS.map((s) => ({ what: 'his address', bytes: Buffer.from(NAME + s + HOST, 'latin1') })),
   { what: 'his address, in base64', bytes: Buffer.from(Buffer.from(NAME + AT + HOST).toString('base64').slice(0, 20), 'latin1') },
-  { what: 'the mail scheme', bytes: Buffer.from(['mail', 'to'].join(''), 'latin1'), anyCase: true },
 ];
-/** Any address at a mail host or at one of his domains (text only). */
-const ANY = new RegExp(`[A-Za-z0-9._%+-]+${AT}(?:g(?:oogle)?mail|outlook|hotmail|live|icloud|proton(?:mail)?|yahoo|fastmail|arav|aravjain|infiniflop|infiniview)\\.[a-z]{2,}`, 'i');
+/** Check the character immediately before the sign. The rest of the
+ * local part is not reported. Scanning it from each possible start made
+ * long runs of base64 in client scripts take quadratic time. */
+const ANY = new RegExp(`[A-Za-z0-9._%+-]${AT}(?:g(?:oogle)?mail|outlook|hotmail|live|icloud|proton(?:mail)?|yahoo|fastmail|arav|aravjain|infiniflop|infiniview)\\.[a-z]{2,}`, 'i');
 
 /** Server-only program text: never sent to a browser. */
 const serverOnly = (where) => /^\.next\/(server\/chunks\/|node_modules\/|cache\/|build\/|types\/|dev\/|diagnostics\/|trace)/.test(where) || /^\.next\/.*\.map$/.test(where) || /^\.next\/server\/[^/]+\.(js|json)$/.test(where);
 const hits = [];
 function search(where: string, buf: Buffer) {
-  const lower = Buffer.from(buf.toString('latin1').toLowerCase(), 'latin1');
+  const text = buf.toString('latin1');
   for (const n of NEEDLES) {
-    const hay = 'anyCase' in n && n.anyCase ? lower : buf;
-    const at = hay.indexOf(n.bytes);
+    const at = buf.indexOf(n.bytes);
     if (at >= 0) hits.push({ where, what: n.what, near: buf.subarray(Math.max(0, at - 30), at).toString('latin1').replace(/\s+/g, ' ') });
   }
-  const m = buf.toString('latin1').match(ANY);
+  const scheme = text.search(mailScheme);
+  if (scheme >= 0) hits.push({ where, what: 'the mail scheme', near: text.slice(Math.max(0, scheme - 30), scheme).replace(/\s+/g, ' ') });
+  const m = text.match(ANY);
   if (m) hits.push({ where, what: `an address at ${m[0].split(AT)[1]}`, near: '' });
 }
 
