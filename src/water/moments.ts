@@ -5,6 +5,7 @@
  * very same rules instead of a copy of them.
  */
 
+import { LIGHT_END, SECTIONS } from './camera';
 import { events, proximity } from './registry';
 import { COLS, VAULT_LIT, VAULT_SLIVERS } from './world';
 
@@ -12,6 +13,19 @@ const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+
+/** The stations' original hours on the light's clock. Both the sky
+ * and the sound read these positions through lightAt in camera.ts. */
+export const hourPositions = [3.1, 5.6, 8.45, 11.15, 13.8, 16.6, 19.4, 22.15, 25.8, 28.3].map(hour => hour * (LIGHT_END / 31.1));
+
+/** The sun stays on this bearing throughout both appearances of the
+ * aurora. It starts to turn towards dawn after the curtains have gone. */
+export const AURORA_AZ = 0.225;
+
+export function auroraAt(s: number): number {
+  const bench = hourPositions[3];
+  return Math.max(1 - smooth(SECTIONS.hero, SECTIONS.hero + 0.6, s), smooth(bench - 1.6, bench - 0.5, s) * (1 - smooth(bench + 0.75, bench + 1.6, s)));
+}
 
 /** The tarn's pulse: one round of call and answer, in seconds. A pulse leaves a shard every half round. */
 export const PULSE = 7;

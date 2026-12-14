@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CURTAIN, NAME_MELT, SEA } from '@/audio/mapping';
-import { LAP, PULSE } from '@/water/moments';
+import { END_AT, SUN_END_AZ, dayAt, lightAt } from '@/water/camera';
+import { AURORA_AZ, LAP, PULSE, auroraAt } from '@/water/moments';
+import { skyAt } from '@/water/sky';
 import { LATTICE } from '@/water/world';
 
 /**
@@ -18,6 +20,23 @@ const flightGlsl = [read('shaders/flight.ts'), read('shaders/river-stations.ts')
 const stationsGlsl = read('shaders/stations.ts');
 const flight = read('flight.ts');
 const f = (x: number) => (Number.isInteger(x) ? x.toFixed(1) : String(x));
+
+it('keeps the sound on the same curtains as the full sky throughout both auroras', () => {
+  let lit = false, appearances = 0;
+  for (let step = 0; step <= 640; step++) {
+    const s = step * END_AT / 640;
+    const amount = auroraAt(lightAt(s));
+    // This is the full hour the sound used to calculate for each sample.
+    const sky = skyAt(1, dayAt(s), 0, SUN_END_AZ, 0.03);
+    expect(amount).toBeCloseTo(sky.aurora, 9);
+    if (amount > 0) {
+      if (!lit) appearances++;
+      expect(AURORA_AZ).toBeCloseTo(Math.atan2(sky.sun[0], sky.sun[1]), 9);
+    }
+    lit = amount > 0;
+  }
+  expect(appearances).toBe(2);
+});
 
 describe('the sound’s copies of the picture’s own numbers', () => {
   it('the name’s blocks: the meltwater at their feet, the ice opening under them, and the stretch of the melt in which the last of them goes', () => {

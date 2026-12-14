@@ -12,16 +12,10 @@
  * idle fetch, if the page has one), and with --press the sound control is
  * pressed. --muted visits as a reader who muted before.
  *
- * Prints one table a route and a summary line: the sound's files (what
- * this visit asked for that the same visit by a reader who had muted does
- * not), their gzipped total, whether any was asked for before the load
- * ended or before the largest paint. Exits 1 if one was.
- *
- * (The sound reads the world's plan, and the plan's file carries the
- * picture's shader text. On a page with a picture that file is the
- * picture's and is fetched for it anyway; on a page with none it comes
- * with the sound. The summary says how many of the sound's files hold
- * shader text; it does not fail on it.)
+ * Compare against a muted visit to separate the sound's files from
+ * the scene. A request made too early, a muted visit fetching the
+ * synthesizer before activation, or a sound import carrying GLSL fails
+ * the check. The flight and audio share the clock and the plan alone.
  */
 import { createRequire } from 'node:module';
 import { gzipSync } from 'node:zlib';
@@ -102,13 +96,14 @@ for (const route of routes) {
   for (const f of files.sort((a, b) => a.at - b.at)) console.log(`  ${String(f.at).padStart(6)} ms  ${f.phase.padEnd(5)}  ${String(f.gz).padStart(7)} gz  ${String(f.raw).padStart(8)} raw  ${f.sound ? 'SOUND' : '     '} ${f.glsl ? 'GLSL' : '    '}  ${f.name}`);
   // The sound's files: what this visit asked for that the same visit by a reader who had muted does not (that
   // reader is never sent the sound). One of them holds the sound's own marker.
-  const quiet = has('muted') ? null : await namesFor(route);
+  const quiet = has('muted') && !has('press') ? null : await namesFor(route);
   const snd = quiet ? files.filter((f) => !quiet.has(f.name)) : files.filter((f) => f.sound);
   const mark = snd.find((f) => f.sound) ?? snd[0];
   const sum = (a) => a.reduce((s, f) => s + f.gz, 0);
   const beforeLcp = snd.filter((f) => f.at < lcp).length;
   console.log(`  the sound's files: ${snd.length}, ${sum(snd)} B gzipped (${snd.map((f) => `${f.name} ${f.gz}`).join(', ') || 'none fetched'}); with shader text: ${snd.filter((f) => f.glsl).length}; asked for ${mark ? `${mark.at} ms in, in the '${mark.phase}' phase` : 'never'}; before the load ended: ${snd.filter((f) => f.phase === 'load').length}; before the largest paint: ${beforeLcp}`);
-  if (snd.some((f) => f.phase === 'load') || beforeLcp) bad++;
+  const early = snd.some((f) => f.phase === 'load' || (has('muted') && f.phase !== 'press'));
+  if (early || beforeLcp || snd.some((f) => f.glsl)) bad++;
   await ctx.close();
 }
 await browser.close();

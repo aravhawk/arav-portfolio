@@ -12,8 +12,8 @@ import { starts } from '@/water/registry';
  * picture shows and follows it when it moves.
  */
 
-import { type Basis, SETTLE_AT, groundUnder, projectPoint } from '@/water/camera';
-import { skyAt } from '@/water/sky';
+import { type Basis, SETTLE_AT, groundUnder, lightAt, projectPoint } from '@/water/camera';
+import { AURORA_AZ, auroraAt } from '@/water/moments';
 import { BASIN, BENDS, CANYON, CANYON_LINE, COLS, DAM, ISLAND, LATTICE, NAME, SHARDS, SLUICES } from '@/water/world';
 import { type Ground, type Reach, arms, groundAt, spills, tribs } from './plan';
 import { MOVE } from './theory';
@@ -80,7 +80,7 @@ export interface Scene {
   /** how it banks (-1 left side down, 1 right side down) and how fast it turns (radians a second, to the right positive) */
   bank: number;
   turn: number;
-  /** 0..1 how much of the upper frame is sky, how squarely the lens faces north, how much aurora this hour has, and the bearing the first light stands on (radians from +y toward +x) */
+  /** 0..1 how much of the upper frame is sky, how squarely the lens faces north, how much aurora this hour has, and the dawn bearing while the curtains are lit (radians from +y toward +x) */
   sky: number;
   north: number;
   aurora: number;
@@ -432,7 +432,7 @@ export class SceneReader {
       }
     }
     const { sea: seaAt } = starts;
-    const hour = home ? skyAt(1, sig.day, 0, 0.62, 0.03) : null;
+    const aurora = home ? auroraAt(lightAt(sig.s)) : 0;
     const rise = home ? (sig.rise ?? sig.ray) : 0;
 
     return {
@@ -452,8 +452,8 @@ export class SceneReader {
       turn: this.turn,
       sky,
       north: cam ? sat(cam.f[1]) : 0,
-      aurora: hour ? hour.aurora : 0,
-      dawnAz: hour ? Math.atan2(hour.sun[0], hour.sun[1]) : 0,
+      aurora,
+      dawnAz: aurora > 0 ? AURORA_AZ : 0,
       water,
       near,
       pan,
