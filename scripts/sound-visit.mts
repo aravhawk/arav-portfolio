@@ -4,7 +4,7 @@
  * runs, what the control shows before and after, and whether the browser's
  * console said anything.
  *
- *   NODE_PATH=<a node_modules with playwright> node scripts/sound-visit.mjs --base http://localhost:3184 [--browsers chromium,webkit,firefox] [--out dir]
+ *   NODE_PATH=<a node_modules with playwright> node scripts/sound-visit.mts --base http://localhost:3184 [--browsers chromium,webkit,firefox] [--out dir]
  *
  * In each browser, a first visit to the home page with each of: only
  * scrolling (a wheel); a click on the page; a key press; a tap, on a
@@ -40,10 +40,10 @@ if (out) mkdirSync(out, { recursive: true });
 const watch = () => {
   window.__ctx = [];
   for (const name of ['AudioContext', 'webkitAudioContext']) {
-    const Real = window[name];
+    const Real = window[name] as typeof AudioContext;
     if (!Real) continue;
     window[name] = class extends Real {
-      constructor(...a) {
+      constructor(...a: ConstructorParameters<typeof AudioContext>) {
         super(...a);
         const rec = { made: Math.round(performance.now()), states: [[Math.round(performance.now()), this.state]], ctx: this };
         window.__ctx.push(rec);
@@ -132,7 +132,7 @@ for (const name of browsers) {
     before.fetched = fetchedBefore;
     const t0 = before.now;
     const started = after.states.find(([, s]) => s === 'running');
-    const row = { browser: `${name} ${version}`, case: label, first: show(first), before: `${show(before)}; script ${before.fetched ? 'fetched' : 'not fetched'}`, steps: steps.map((s) => `${s.what}: ${show(s)}; script ${s.fetched ? 'fetched' : 'not fetched'}`), started: started ? `${started[0] - t0} ms after the wait ended` : 'never', console: said };
+    const row: Record<string, unknown> & { steps: string[] } = { browser: `${name} ${version}`, case: label, first: show(first), before: `${show(before)}; script ${before.fetched ? 'fetched' : 'not fetched'}`, steps: steps.map((s) => `${s.what}: ${show(s)}; script ${s.fetched ? 'fetched' : 'not fetched'}`), started: started ? `${started[0] - t0} ms after the wait ended` : 'never', console: said };
     const problems = expect({ first, before, steps, after, said });
     // (An error fails the visit, and so does anything at all said about audio. Other warnings are the page's own and are listed.)
     const bad = said.filter((m) => /^(error|pageerror)/.test(m) || /audio/i.test(m));

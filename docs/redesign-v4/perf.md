@@ -236,7 +236,7 @@ Proof:
 ## v4 measurements
 
 Measured on the final production build (`next start`), 2026-11-16, on the
-same M4 the v3 traces were taken on, with `scripts/perf-trace.mjs`: a real
+same M4 the v3 traces were taken on, with `scripts/perf-trace.mts`: a real
 Chrome trace over a full scroll of the home page at reading speed, then 300
 pointer moves through the hero. Headless Chromium on Metal, 60 Hz. Traces
 and the report are in `~/.t3/portfolio-redesign-v4/traces/v4-final/`.

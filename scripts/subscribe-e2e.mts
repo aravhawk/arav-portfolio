@@ -1,6 +1,6 @@
 // The newsletter's signup, end to end, against a running site and (unless --no-db) its database.
 //
-//   node scripts/subscribe-e2e.mjs <base> [--no-db] [--keep]
+//   node scripts/subscribe-e2e.mts <base> [--no-db] [--keep]
 //
 //   <base>     the site: http://localhost:3184, or a deployed preview's address
 //   --no-db    only what can be seen from outside: the answers. For a preview when this machine has no DATABASE_URL.

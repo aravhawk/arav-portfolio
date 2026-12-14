@@ -1,4 +1,4 @@
-// NODE_PATH=<Playwright node_modules> node scripts/callout-check.mjs <url> <capture directory>
+// NODE_PATH=<Playwright node_modules> node scripts/callout-check.mts <url> <capture directory>
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -61,7 +61,7 @@ try {
           await page.waitForTimeout(phase === 'moving' ? 50 : 850);
           const sample = await page.evaluate(() => {
             const c = window.camera;
-            const calls = [...document.querySelectorAll('.fl-call')].filter(e => getComputedStyle(e).opacity > .03);
+            const calls = [...document.querySelectorAll<HTMLElement>('.fl-call')].filter(e => Number(getComputedStyle(e).opacity) > .03);
             return calls.map(e => {
               const label = e.lastElementChild.getBoundingClientRect();
               const overlap = calls.some(other => {

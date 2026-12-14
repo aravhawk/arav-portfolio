@@ -3,7 +3,7 @@
  * The home page in Playwright's WebKit build: does it draw, is it paced,
  * and what are its frame intervals over a reader's scroll?
  *
- *   NODE_PATH=<playwright modules> node scripts/flight-webkit.mjs <base url> <out dir> [--theme dark]
+ *   NODE_PATH=<playwright modules> node scripts/flight-webkit.mts <base url> <out dir> [--theme dark]
  *
  * It is not Safari (its GPU process and its compositor are the test
  * build's), so it settles that the engine's WebGL2 path, the calibration

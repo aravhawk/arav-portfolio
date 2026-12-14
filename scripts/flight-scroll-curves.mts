@@ -3,7 +3,7 @@
  * Does the page move as it did? The same hand on two builds: where the
  * scroll, the camera and the words stand against time.
  *
- *   NODE_PATH=<playwright modules> node scripts/flight-scroll-curves.mjs <base a> <base b> <out dir> [--theme dark]
+ *   NODE_PATH=<playwright modules> node scripts/flight-scroll-curves.mts <base a> <base b> <out dir> [--theme dark]
  *
  * On each build, after the entrance: a reader's scroll (a wheel notch of
  * 100 px every 125 ms for 6 s), a rest, then a fling (24 notches of 300 px

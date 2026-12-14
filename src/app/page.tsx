@@ -177,7 +177,7 @@ export default async function Home() {
     opening: (section) => (
       <section className="fl-sec fl-hero" data-fl style={len(section.length)} aria-labelledby="name">
         <div className="fl-pin">
-          {/* The first paint is the scene's own first frame, a still (see scripts/capture-poster.mjs); the live picture comes up over it. */}
+          {/* The first paint is the scene's own first frame, a still (see scripts/capture-poster.mts); the live picture comes up over it. */}
           <div className="fl-lake" data-basin>
             <div className="fl-poster" aria-hidden="true" />
             {/* The name is the picture's. It stays here for readers and for search. */}

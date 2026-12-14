@@ -48,7 +48,7 @@ CMS can replace the files without a redesign.
 
 - **Nothing covers a name or a heading.** No water, band or effect
   over the post's title or any heading; titles stand on calm ground.
-  `scripts/overlap-test.mjs` measures every line against its ground
+  `scripts/overlap-test.mts` measures every line against its ground
   on both blog pages at all widths.
 - **Dates** are rendered in America/Chicago (`src/lib/dates.ts`).
   The date a post was published and the date of the work it

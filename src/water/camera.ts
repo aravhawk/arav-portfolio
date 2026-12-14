@@ -302,7 +302,7 @@ export function flightKeys(aspect: number, sunAz = SUN_END_AZ, band = false): Ke
 }
 
 /**
- * The first frame's stills (see scripts/capture-poster.mjs). The first camera
+ * The first frame's stills (see scripts/capture-poster.mts). The first camera
  * stands nearer the name the wider the window is, so one still cannot be the
  * first frame of every window. There is one to a band of window shapes: it is
  * taken from the band's own first camera (the camera of the band's narrowest

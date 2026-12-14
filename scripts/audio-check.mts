@@ -36,8 +36,8 @@
  * Playwright is not a dependency of this repo. Point NODE_PATH at an
  * install that has it:
  *
- *   NODE_PATH=.tools/node_modules node scripts/audio-check.mjs [--out .tools/out/w19/renders] [--only hero-rest,dawn] [--solo bed|world|fx|ui]
- *   NODE_PATH=.tools/node_modules node scripts/audio-check.mjs --sync http://localhost:3155
+ *   NODE_PATH=.tools/node_modules node scripts/audio-check.mts [--out .tools/out/w19/renders] [--only hero-rest,dawn] [--solo bed|world|fx|ui]
+ *   NODE_PATH=.tools/node_modules node scripts/audio-check.mts --sync http://localhost:3155
  */
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -52,7 +52,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const db = (x) => (x > 0 ? 20 * Math.log10(x) : -Infinity);
 
-function fft(re, im) {
+function fft(re: Float64Array, im: Float64Array) {
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1;
@@ -581,7 +581,7 @@ function scenes(K) {
   // Arrive at a station's composed frame from a little before it, and hold.
   const station = (i, night = 0) => ({ seconds: 18, scroll: [[0, stop[i] - 0.8], [3.2, stop[i]]], night: [[0, night]], clock0: 2.2 });
   // The places in the flight's own order, by the registry's names: a walk comes to each in turn.
-  const ORDER = Object.entries(K.stopOf).sort((x, y) => x[1] - y[1]);
+  const ORDER = Object.entries<number>(K.stopOf).sort((x, y) => x[1] - y[1]);
   // A walk through the page as it is read: the first screen, then each place in the flight's own order, come to in
   // a second and a half and read for six, and the ending held through its light. The start is the page's own (the
   // mix fades in from silence over a second and a half at the reader's first gesture, here a second in).
@@ -1036,7 +1036,7 @@ async function sync(base) {
       await page.waitForTimeout(33);
     }
   };
-  const stops = await page.evaluate(() => Array.from(document.querySelectorAll('[data-fl]')).map((el) => el.offsetTop / window.__flight.state().unit));
+  const stops = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('[data-fl]')).map((el) => el.offsetTop / window.__flight.state().unit));
   // The melt's first crack: from the frozen lake, begin to scroll.
   await to(0, 1500);
   await glide(0.05, 1.6, 5);
