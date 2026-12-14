@@ -10,7 +10,8 @@
  * of the melt, so the page scrolled back stands every plate up again.
  */
 
-import { NAME, OUTLET, LAKE } from './world';
+// The name worker needs the coordinates without importing the timeline.
+import { NAME, OUTLET, LAKE } from './extent';
 
 /** The letters, in the order they are read. */
 export const NAME_TEXT = 'ARAVJAIN';
@@ -74,7 +75,7 @@ export function rasterGlyphs(fontFamily: string, cut: NameCut = NAME_CUT, cap = 
   // (Under the two rows of cells: a strip for the one long row, and a strip the two short rows share.)
   const tw = Math.max(cw * CELL.cols, Math.round(7.6 * cap));
   const th = ch * (CELL.rows + 2);
-  const c = document.createElement('canvas');
+  const c = typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
   c.width = tw;
   c.height = th;
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
@@ -186,6 +187,14 @@ export function rasterGlyphs(fontFamily: string, cut: NameCut = NAME_CUT, cap = 
   return g;
 }
 
+/** The atlas itself can be released once its distance field is cut.
+ * Keep the much smaller layout metrics for responsive camera changes. */
+export function nameMask(family: string, cut: NameCut) {
+  const { alpha, ...glyphs } = rasterGlyphs(family, cut);
+  const { tw: w, th: h, cap } = glyphs;
+  return { glyphs, mask: { alpha, w, h, clamp: cap * 0.6, scale: 1 / cap } };
+}
+
 /** One row of the name as the first frame composes it: its letters, the line on the lake its faces stand on, and how wide it is. */
 export interface NameRow {
   text: string;
@@ -215,7 +224,7 @@ export interface Plate {
  * open side of a J or the foot of a V is not all room), and so the two never
  * come nearer than `least`.
  */
-function pairStep(g: NameGlyphs, a: number, b: number, gap: number, least: number): number {
+function pairStep(g: Omit<NameGlyphs, 'alpha'>, a: number, b: number, gap: number, least: number): number {
   const mean = (step: number) => {
     let s = 0;
     let n = 0;
@@ -243,7 +252,7 @@ function pairStep(g: NameGlyphs, a: number, b: number, gap: number, least: numbe
 }
 
 /** Where each of the eight plates stands, for the rows the first frame composes. */
-export function layoutName(rows: NameRow[], g: NameGlyphs, cut: NameCut = NAME_CUT): Plate[] {
+export function layoutName(rows: NameRow[], g: Omit<NameGlyphs, 'alpha'>, cut: NameCut = NAME_CUT): Plate[] {
   const out: Plate[] = [];
   rows.forEach((row, r) => {
     const st = g.strips[row.text];

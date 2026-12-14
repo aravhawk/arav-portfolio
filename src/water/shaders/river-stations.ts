@@ -639,7 +639,7 @@ const vec2 POOL_H = vec2(${(POOL.w / 2).toFixed(1)}, ${(POOL.h / 2).toFixed(1)})
 /** 0..1: inside the pool's reach. */
 float poolAt(vec2 p) {
   vec2 pq = abs(p - POOL_C) - POOL_H;
-  return 1.0 - smoothstep(-10.0, 40.0, max(pq.x, pq.y));
+  return uApproach * (1.0 - smoothstep(-10.0, 40.0, max(pq.x, pq.y)));
 }
 /**
  * 0..1: the bed under this water is the pool's. pb: the place on the bed the eye's bent ray reaches; pw: the place

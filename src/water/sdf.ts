@@ -93,3 +93,22 @@ export function signedDistance(
   }
   return out;
 }
+
+export interface DistanceMask {
+  alpha: Uint8ClampedArray;
+  w: number;
+  h: number;
+  clamp: number;
+  scale: number;
+}
+
+/** Convert the first channel of an RGBA raster to world units. */
+export function scaledDistance({ alpha, w, h, clamp, scale }: DistanceMask) {
+  const sd = signedDistance(alpha, w, h, 4, 0, clamp);
+  let min = 0;
+  for (let i = 0; i < sd.length; i++) {
+    sd[i] *= scale;
+    if (sd[i] < min) min = sd[i];
+  }
+  return { sd, min };
+}

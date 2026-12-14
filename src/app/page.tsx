@@ -17,11 +17,11 @@ import { KIND } from '@/content/kinds';
 import { formatAsOf, formatCount, getMetrics } from '@/lib/metrics';
 import { THEME_COLOR } from '@/lib/site';
 import { SITE_LD } from '@/lib/site-ld';
-import { MOVE, SETTLE_AT } from '@/water/camera';
+import { MOVE, SETTLE_AT, posterBands } from '@/water/camera';
 import { byId, timeline } from '@/water/registry';
-import { posterBoot } from '@/water/poster';
+import { type PosterTable, posterBoot } from '@/water/poster';
 import { LOAD_STEPS } from '@/water/load-steps';
-import { streamAnchors } from '@/water/words';
+import { LIST_GAP, streamAnchors } from '@/water/words';
 import { COLS, FACE, SHARDS, SLAB, TRIBS, VAULT, colHeights, colApex } from '@/water/world';
 import './home.css';
 import './flight.css';
@@ -47,8 +47,6 @@ export const viewport: Viewport = {
 
 const BENCH_P = PROJECTS.find((p) => p.slug === 'kilo-bench')!;
 const RYDAR_P = PROJECTS.find((p) => p.slug === 'rydar')!;
-/** The one project the world has no place for yet: it stands as words alone, in the run after Kilo Bench's pool. */
-const AROUND_P = PROJECTS.find((p) => p.slug === 'ask-around')!;
 
 const INFINIVIEW_HOME: ProjectMedia = {
   kind: 'image',
@@ -135,7 +133,8 @@ function Kind({ p, b }: { p: Project; b: Build }) {
 }
 
 /** The first script of the page: the still for this window, and the first frame's words, both in the first paint. */
-const POSTER_BOOT = posterBoot();
+const POSTERS: PosterTable = posterBands().map(({ id, lo, hi }) => [id, lo, hi]);
+const POSTER_BOOT = posterBoot(POSTERS);
 
 /**
  * The ending's small line leads, as a station's eyebrow does: it stands alone at its place from this long before the
@@ -288,7 +287,12 @@ export default async function Home() {
                 merged pull requests in other people&apos;s projects
               </span>
               {/* Where a narrow frame sets the names, as a list beside the count (the flight puts them there). */}
-              <span className="fl-calls-slot" data-calls-slot aria-hidden="true" />
+              <span
+                className="fl-calls-slot"
+                data-calls-slot
+                aria-hidden="true"
+                style={{ '--fl-rows': repos.length, '--fl-list-gap': `${LIST_GAP}px` } as React.CSSProperties}
+              />
             </h2>
             <p className="fl-meta" {...up.meta}>
               {m.mergedPrs.upstreamRepoCount} repositories.
@@ -454,7 +458,6 @@ export default async function Home() {
               Written in Swift. The private key lives in the Secure Enclave.
             </p>
           </div>
-          <div className="fl-still fl-pool" aria-hidden="true" />
         </div>
       </section>
     ),
@@ -512,14 +515,14 @@ export default async function Home() {
       </section>
     ),
     // Ask Around: words alone, between the pool and the tarn. The picture is the flight's own run between the two.
-    beat: (section, beat) => (
-      <section className="fl-sec fl-view fl-beat" data-fl style={len(section.length)} aria-label={AROUND_P.name}>
+    beat: (section, beat, p) => (
+      <section className="fl-sec fl-view fl-beat" data-fl style={len(section.length)} aria-label={p.name}>
         <div className="fl-pin">
           <div className="fl-words fl-block fl-view-words fl-beat-words" {...beat.block}>
-            <Kind p={AROUND_P} b={beat} />
-            <Name p={AROUND_P} b={beat} />
+            <Kind p={p} b={beat} />
+            <Name p={p} b={beat} />
             <p className="fl-line" {...beat.line}>
-              {AROUND_P.line}
+              {p.line}
             </p>
           </div>
         </div>
@@ -549,7 +552,7 @@ export default async function Home() {
       <main id="main" className="fl">
         {/* The page's first script: it chooses the first paint's still for this window (see poster.ts). */}
         <script dangerouslySetInnerHTML={{ __html: POSTER_BOOT }} />
-        <FlightStage slab={INFINIVIEW_HOME.src} sheet={BENCH_P?.media[0].kind === 'image' ? BENCH_P.media[0].src : ''} tribs={repos.map((r) => r.count).join(',')}
+        <FlightStage posters={POSTERS} slab={INFINIVIEW_HOME.src} sheet={BENCH_P?.media[0].kind === 'image' ? BENCH_P.media[0].src : ''} tribs={repos.map((r) => r.count).join(',')}
           cols={colH.map((h) => h.toFixed(1)).join(',')}
           face={rydar?.kind === 'image' ? rydar.src : ''}
         />

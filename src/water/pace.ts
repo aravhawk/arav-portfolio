@@ -53,8 +53,6 @@ export const REST_FLOOR = { desktop: 0.8, phone: 0.6 } as const;
  * hold a frame is soon past these steps and at a lower resolution.
  */
 export const LEAN_KEEPS = [1, 0.99, 0.93] as const;
-/** What a piece costs when a stretch's broad variant draws it instead of its own (see coverFlight). */
-export const BROAD_COSTS = 1.4;
 /**
  * The copy and the sharpening pass a lower resolution adds, ms per megapixel of the screen on the reference GPU
  * (measured at 7.7 megapixels: the copy 0.27 ms, the pass 0.5).
@@ -91,8 +89,6 @@ export interface PaceInput {
   cost: number;
   /** how slow this device is against the reference: 1 the same, 2 half as fast */
   speed: number;
-  /** the frame's largest piece is drawn by a broad variant */
-  broad: boolean;
   phone: boolean;
 }
 export interface Pace {
@@ -110,7 +106,8 @@ export interface Pace {
 function parts(i: PaceInput, lean: number): { fixed: number; scene: number } {
   const full = i.speed * i.cost * i.mpx;
   const fixed = Math.min(0.6 * full, i.speed * (FIXED_MS.flat + FIXED_MS.perMpx * i.mpx));
-  return { fixed, scene: (full - fixed) * (i.broad ? BROAD_COSTS : 1) * LEAN_KEEPS[lean] };
+  // The map is measured with the same programs used in live frames.
+  return { fixed, scene: (full - fixed) * LEAN_KEEPS[lean] };
 }
 /** What a frame is expected to cost here at a resolution and a shading step, ms. */
 export function expect(i: PaceInput, scale: number, lean: number): number {

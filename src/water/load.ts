@@ -3,9 +3,8 @@
  * page drew in its first paint (`.fl-load`: page.tsx, flight.css; the steps: load-steps.ts) and to the grade that
  * holds the first frame in the blue hour.
  *
- * The page is busy while this runs: the driver holds the main thread for a tenth to four tenths of a second at
- * a time, and while it builds a program nothing on the page is presented at all (up to 1.7 s: pitfalls.md). So
- * nothing here runs per frame and nothing creeps: each report is one write, eased by CSS. (A long transition that crept
+ * Driver builds can occupy the GPU for hundreds of milliseconds. Reports follow real work
+ * even when frames are sparse. Each is one write, eased by CSS. (A long transition that crept
  * between reports was tried. It kept the compositor presenting frames beside the engine's own GL calls, which then
  * waited on it: one more task of 30 ms in most Lighthouse runs, 98 to 96 on a phone.) Progress never goes back, and
  * the sequence ends the moment the picture is up (`loadOver`). (A rule under the readout, one stratum to a step,
@@ -99,8 +98,7 @@ export function loadOver() {
     // No storage: the next visit is told as a first one.
   }
   window.setTimeout(() => {
-    if (html().dataset.load === 'over') html().removeAttribute('data-load');
-    html().style.removeProperty('--fl-grade');
+    if (html().dataset.load === 'over') release();
   }, 900);
 }
 

@@ -8,8 +8,16 @@
  * band of the same world (scene-band.ts).)
  */
 
-import type { WaterEngine } from './engine';
-import { signedDistance } from './sdf';
+import { type BedData, BedPainter } from './bed';
+import { boardMask, boardReady } from './board';
+import type { BoardJob } from './board.worker';
+import type { IceInput, WaterEngine } from './engine';
+import type { FlightEngine } from './flight';
+import { LAKE, OUTLET, SHOAL_Y, TRIBS, WORLD, paintWorld, tribWidth } from './world';
+import { nameMask, type NameCut } from './name';
+import { scaledDistance, type DistanceMask } from './sdf';
+import type { NameJob } from './sdf.worker';
+import type { WorkerFont } from './worker-font';
 
 export interface StageHandle {
   destroy(): void;
@@ -17,63 +25,131 @@ export interface StageHandle {
   rebuild(): void;
 }
 
-/* ---------- distance transforms, in a worker when there is one ---------- */
-
-interface SdJob {
-  alpha: Uint8ClampedArray;
-  w: number;
-  h: number;
-  clamp: number;
-  scale: number;
-}
-interface SdResult {
-  sd: Float32Array;
-  min: number;
-}
-
-export function makeSolver() {
-  let worker: Worker | null = null;
-  let seq = 0;
-  const waiting = new Map<number, (r: SdResult) => void>();
+/** One job per worker. Tearing down an OffscreenCanvas worker can
+ * synchronously drain the GPU process. During startup, wait to release
+ * it until the driver has finished the first draws. */
+async function runWorker<T>(worker: Worker, data: unknown, ready?: Promise<void>) {
   try {
-    worker = new Worker(new URL('./sdf.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; sd: Float32Array; min: number }>) => {
-      const done = waiting.get(e.data.id);
-      waiting.delete(e.data.id);
-      done?.({ sd: e.data.sd, min: e.data.min });
-    };
-    worker.onerror = () => {
-      // Fall back to the main thread for anything still waiting.
-      worker?.terminate();
-      worker = null;
-      waiting.forEach((done) => done({ sd: new Float32Array(0), min: 0 }));
-      waiting.clear();
-    };
-  } catch {
-    worker = null;
+    return await new Promise<T>((resolve, reject) => {
+      worker.onmessage = (event: MessageEvent<T>) => resolve(event.data);
+      worker.onerror = reject;
+      worker.onmessageerror = reject;
+      worker.postMessage(data);
+    });
+  } finally {
+    const release = () => worker.terminate();
+    if (ready) void ready.then(release, release);
+    else release();
   }
-  const local = (job: SdJob): SdResult => {
-    const sd = signedDistance(job.alpha, job.w, job.h, 4, 0, job.clamp);
-    let min = 0;
-    for (let i = 0; i < sd.length; i++) {
-      sd[i] *= job.scale;
-      if (sd[i] < min) min = sd[i];
+}
+
+/**
+ * The home page and scene bands use the same world. Do the CPU work while
+ * the driver links its programs, then upload only if the view is still here.
+ */
+type Carving = BedData & { inclusions?: Uint8Array };
+
+export async function carveBed(engine: FlightEngine, coarse: boolean, tribs?: number[], ready?: Promise<void>): Promise<Carving> {
+  const rows = Math.min(engine.maxTexture, coarse ? 4096 : 8192) - 8;
+  const cells = (coarse ? 1.2e6 : 3.0e6) * (WORLD.h / 12400);
+  const div = Math.max(3, WORLD.h / rows, Math.sqrt((WORLD.w * WORLD.h) / cells));
+  const counts = tribs?.length ? tribs : undefined;
+  const gate = engine.gate;
+  if (typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined') {
+    try {
+      const worker = new Worker(new URL('./bed.worker.ts', import.meta.url), { type: 'module' });
+      return await runWorker<Carving>(worker, { div, counts, gate, initial: !!ready }, ready);
+    } catch {
+      // Some browsers expose OffscreenCanvas without a 2D worker context.
     }
-    return { sd, min };
-  };
-  return {
-    async solve(job: SdJob): Promise<SdResult> {
-      if (!worker) return local(job);
-      const id = ++seq;
-      const res = await new Promise<SdResult>((resolve) => {
-        waiting.set(id, resolve);
-        worker!.postMessage({ id, alpha: job.alpha, w: job.w, h: job.h, stride: 4, clamp: job.clamp, scale: job.scale });
-      });
-      return res.sd.length ? res : local(job);
-    },
-    dispose() {
-      worker?.terminate();
-      worker = null;
-    },
-  };
+  }
+
+  const painter = new BedPainter(WORLD.w, WORLD.h, div);
+  const tick = () => new Promise<void>((res) => setTimeout(res, 0));
+  paintWorld(painter, counts, gate);
+  await tick();
+  const r = painter.rasters();
+  const sd = await solveDistance({ alpha: r.mask, w: painter.w, h: painter.h, clamp: r.clampTexels, scale: painter.div });
+  await tick();
+  return { ...painter.assemble(sd.sd, r.flow), inclusions: ready ? (await import('./ice-inclusions')).inclusionPixels() : undefined };
+}
+
+export function installBed(engine: FlightEngine, bed: Carving, tribs?: number[]) {
+  if (bed.inclusions) engine.setInclusions(bed.inclusions);
+  engine.setBed(bed);
+  engine.shoalY = SHOAL_Y;
+  (tribs?.length ? tribs : [9, 5, 3, 2, 1, 1, 1]).slice(0, TRIBS.length).forEach((n, i) => (engine.tribW[i] = tribWidth(n)));
+  engine.lake = { y0: LAKE.y0, y1: LAKE.y1 };
+  engine.meltPath = { x: OUTLET.x, y: OUTLET.y, reach: 900, w: OUTLET.w };
+}
+
+// next/font gives each file a content hash. Resolve its same-origin
+// URL from the face instead of packaging a second copy.
+function workerFont(variable: string): WorkerFont | undefined {
+  if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return;
+  const family = getComputedStyle(document.documentElement).getPropertyValue(variable).split(',')[0].trim().replace(/['"]/g, '');
+  for (const sheet of document.styleSheets) {
+    if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+    for (const rule of sheet.cssRules) {
+      if (!(rule instanceof CSSFontFaceRule) || rule.style.fontFamily.replace(/['"]/g, '') !== family) continue;
+      const src = rule.style.getPropertyValue('src').match(/url\(["']?([^"')]+)/)?.[1];
+      if (!src) continue;
+      const url = new URL(src, sheet.href ?? document.baseURI);
+      if (url.origin === location.origin) return { url: url.href, weight: rule.style.fontWeight };
+    }
+  }
+}
+
+/** Only a view of the rock pool needs its large table. The shader can
+ * sample these bytes immediately, without reading back a GPU canvas. */
+export async function prepareBoard(aspect: number, devW: number, max: number) {
+  try {
+    const font = workerFont('--f-spline');
+    if (font) {
+      const worker = new Worker(new URL('./board.worker.ts', import.meta.url), { type: 'module' });
+      const mask = await runWorker<ReturnType<typeof boardMask> | null>(worker, { aspect, devW, max, font } satisfies BoardJob);
+      if (mask) return mask;
+    }
+  } catch {
+    // A restricted stylesheet or unavailable worker can use the page's font.
+  }
+  await boardReady();
+  return boardMask(aspect, devW, max);
+}
+
+/** A browser without worker fonts can still do the transform on a
+ * worker. Keep the source until it succeeds, in case workers are blocked. */
+async function solveDistance(job: DistanceMask) {
+  try {
+    const worker = new Worker(new URL('./sdf.worker.ts', import.meta.url), { type: 'module' });
+    const result = await runWorker<ReturnType<typeof scaledDistance> | null>(worker, job);
+    if (result) return result;
+  } catch {
+    // Use the same calculation on the page.
+  }
+  return scaledDistance(job);
+}
+
+type Letters = { glyphs: ReturnType<typeof nameMask>['glyphs']; ice: IceInput };
+
+export async function prepareName(cut: NameCut, ready: Promise<void>): Promise<Letters> {
+  try {
+    const font = workerFont('--f-orbiter');
+    if (font) {
+      const worker = new Worker(new URL('./sdf.worker.ts', import.meta.url), { type: 'module' });
+      const result = await runWorker<Letters | null>(worker, { font, cut } satisfies NameJob, ready);
+      if (result) return result;
+    }
+  } catch {
+    // Use the document's fonts and canvas below.
+  }
+  const family = getComputedStyle(document.documentElement).getPropertyValue('--f-orbiter').trim() || getComputedStyle(document.body).fontFamily;
+  try {
+    await Promise.race([document.fonts.load(`${cut.weight} 100px ${family}`, 'ARAVJIN'), new Promise((r) => setTimeout(r, 1500))]);
+  } catch {
+    // The fallback face is drawn instead.
+  }
+  const { glyphs, mask } = nameMask(family, cut);
+  const { sd, min } = await solveDistance(mask);
+  return { glyphs, ice: { sd, w: mask.w, h: mask.h, minSd: min } };
 }

@@ -14,3 +14,20 @@ export function stillVars(scene: string): React.CSSProperties {
     '--still-tall-dark': at('tall', 'dark'),
   } as React.CSSProperties;
 }
+
+export type Shape = 'wide' | 'tall' | 'band' | 'bandtall';
+
+/** The stills' own sizes in pixels. A wide or upright still that is not the common size says so. */
+const SIZE: Record<Shape, { w: number; h: number }> = {
+  wide: { w: 2400, h: 1202 },
+  tall: { w: 780, h: 1318 },
+  band: { w: 2880, h: 1200 },
+  bandtall: { w: 1170, h: 1440 },
+};
+const OWN: Record<string, Partial<Record<Shape, { w: number; h: number }>>> = {
+  delta: { wide: { w: 2400, h: 792 } },
+  lake: { wide: { w: 2400, h: 792 } },
+  snow: { wide: { w: 2400, h: 1464 }, tall: { w: 780, h: 1688 } },
+};
+
+export const stillSize = (scene: string, shape: Shape) => OWN[scene]?.[shape] ?? SIZE[shape];

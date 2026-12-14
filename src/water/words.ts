@@ -113,12 +113,15 @@ export function layoutCaptions(caps: Cap[], viewW: number, edge: number): Placed
   return out;
 }
 
+/** Vertical gap between the labels, also used to size their reserved space. */
+export const LIST_GAP = 5;
+
 /**
  * Captions on a narrow frame: one list, a name to a line, in the streams' own
  * order, standing just over the station's words (`left`, `bottom`: its lower
  * left corner). No rings and no leaders: the order is the key.
  */
-export function layoutList(sizes: { w: number; h: number }[], left: number, bottom: number, gap = 4): Placed[] {
+export function layoutList(sizes: { w: number; h: number }[], left: number, bottom: number, gap = LIST_GAP): Placed[] {
   const out: Placed[] = new Array(sizes.length);
   let y = bottom;
   for (let i = sizes.length - 1; i >= 0; i--) {

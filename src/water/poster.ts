@@ -9,8 +9,7 @@
  * frame from that band's camera.
  */
 
-import { posterBands } from './camera';
-import { LOAD_KEY, armLoad } from './load-steps';
+import { LOAD_KEY, PLAIN_VIEW, armLoad } from './load-steps';
 
 const DIR = '/media/poster';
 
@@ -37,11 +36,12 @@ function choose(B: [string, number, number][], dir: string) {
   }
 }
 
-const table = (): [string, number, number][] => posterBands().map((b) => [b.id, b.lo, b.hi]);
+/** Calculated on the server so the first paint doesn't import the flight. */
+export type PosterTable = [string, number, number][];
 
 /** Choose the still for this window and theme. */
-export function pickPoster() {
-  choose(table(), DIR);
+export function pickPoster(table: PosterTable) {
+  choose(table, DIR);
 }
 
 /**
@@ -49,6 +49,6 @@ export function pickPoster() {
  * words in that same paint. (What the page is for is read in its first frame, not after the picture's entrance.)
  * It also arms the loading sequence, so a first visit's ice core is in that paint too (load-steps.ts).
  */
-export function posterBoot(): string {
-  return `(function(){try{(${choose.toString()})(${JSON.stringify(table())},${JSON.stringify(DIR)})}catch(e){}document.documentElement.setAttribute('data-hero-words','');try{(${armLoad.toString()})(${JSON.stringify(LOAD_KEY)})}catch(e){}})()`;
+export function posterBoot(table: PosterTable): string {
+  return `(function(){if(matchMedia(${JSON.stringify(PLAIN_VIEW)}).matches){document.documentElement.dataset.flight="off";return}try{(${choose.toString()})(${JSON.stringify(table)},${JSON.stringify(DIR)})}catch(e){}document.documentElement.setAttribute('data-hero-words','');try{(${armLoad.toString()})(${JSON.stringify(LOAD_KEY)})}catch(e){}})()`;
 }

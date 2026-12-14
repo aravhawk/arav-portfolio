@@ -73,11 +73,10 @@ export function boardNadir(pose: Pose): [number, number] {
  * @param stretch how much taller than true each line is set (see boardStretch)
  * @param nadir where the letters' uprights run from (see boardNadir); none: they stand square to the table
  */
-export function drawBoard(family: string, perUnit: number, stretch: number[], nadir?: [number, number]): HTMLCanvasElement {
-  const c = document.createElement('canvas');
+function drawBoard(c: HTMLCanvasElement | OffscreenCanvas, family: string, perUnit: number, stretch: number[], nadir?: [number, number]) {
   c.width = Math.max(64, Math.round(boardSpan(BOARD_HEAD.length) * perUnit));
   c.height = Math.max(32, Math.round(BOARD_DEPTH * perUnit));
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', { willReadFrequently: true, alpha: false })!;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.fillStyle = '#fff';
@@ -137,7 +136,12 @@ export function drawBoard(family: string, perUnit: number, stretch: number[], na
     });
   });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  return c;
+  // WebGL's canvas-to-RED conversion can block the main thread for
+  // 40 ms. Pack just the coverage channel here and transfer its buffer.
+  const rgba = ctx.getImageData(0, 0, c.width, c.height).data;
+  const pixels = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < pixels.length; i++) pixels[i] = rgba[i * 4];
+  return { pixels, width: c.width, height: c.height };
 }
 
 /** The mono face as the page's styles name it. */
@@ -157,11 +161,13 @@ export async function boardReady(): Promise<void> {
  * enough that one of its pixels is never larger than a device pixel there.
  * @param devW the picture's width in device pixels
  */
-export function boardMask(aspect: number, devW: number): HTMLCanvasElement {
+export function boardMask(aspect: number, devW: number, max: number, family = monoFamily()) {
   const pool = timeline.find(section => section.subject?.pass === 'pool');
   const pose = poseAt(flightKeys(aspect), pool?.stop ?? 0);
   const upright = aspect < 0.9;
   // (How many device pixels a world unit of the table's near edge takes in that frame, and half as much again.)
   const need = (1.6 * devW * (upright ? 0.92 : 0.56)) / boardSpan(sheetCols(aspect));
-  return drawBoard(monoFamily(), Math.min(12, Math.max(4, need)), boardStretch(pose, aspect), boardNadir(pose));
+  const c = typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+  const perUnit = Math.min(12, max / boardSpan(BOARD_HEAD.length), Math.max(4, need));
+  return drawBoard(c, family, perUnit, boardStretch(pose, aspect), boardNadir(pose));
 }

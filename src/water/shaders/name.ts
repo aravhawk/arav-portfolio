@@ -58,6 +58,7 @@ uniform vec4 uLtM2[PLATES];
 uniform vec4 uLtG[PLATES]; // xy: where its outline's middle lies in the raster, z: half its width, w: half its depth
 uniform vec4 uLtT;         // the raster: xy: how far a capital's height is in it, zw: how far from a cell's middle an outline is looked for, in capitals' heights
 uniform vec4 uRowT[2];     // each row whole in the raster (the far one, the near one): xy where its middle and its baseline lie, z: how far from its middle it is looked for, in capitals' heights
+uniform vec4 uNamePixels; // bounds of the plates and their image, in framebuffer pixels
 uniform vec4 uRowH;        // xy: each row's capitals' height, zw: 0..1 how much of each row still stands in the light
 uniform vec4 uNameBx;      // the ground all eight plates stand or ride on: xy its least corner, zw its greatest
 uniform vec4 uFrac[PLATES]; // the fractures that run out from the rows as the sheet weakens: xy where each leaves its row, zw the way it runs
@@ -304,6 +305,9 @@ vec3 nameIce(vec3 col, vec3 dir, float tG, float onIce, float tWall) {
   if (tG < 1e8 && dir.z < -0.0006) col = nameField(col, uCamPos.xy + dir.xy * tG, dir, tG * uPxAng, onIce, tWall < 1e8 ? 0.0 : 1.0 - onIce);
 #endif
 #if defined(F_NAME) && !defined(DBG_NO_NHIT)
+  // The lake and letters share a program. Only trace direct, refracted and
+  // mirrored rays where one can meet a plate. The sheet still runs everywhere.
+  if (any(lessThan(gl_FragCoord.xy, uNamePixels.xy)) || any(greaterThan(gl_FragCoord.xy, uNamePixels.zw))) return col;
   // What of a plate this pixel shows, if anything: the plate itself; or, where the eye's ray goes into open water
   // before it meets one, the plate as it stands under the water (the ray is bent down by the surface, so what is
   // sunk of each letter hangs under its waterline drawn short, and every ripple shakes it); or the plate's image in
@@ -408,7 +412,7 @@ vec3 nameGround(vec3 col, vec2 p, vec3 dir, float foot, float onIce) {
 #ifdef DBG_NO_NGROUND
   return col;
 #endif
-  if (uNameG.w < 0.5 || onIce <= 0.0) return col;
+  if (uNameG.w < 0.5 || onIce <= 0.0 || max(uRowH.z, uRowH.w) <= 0.0) return col;
   nameFrame();
   vec3 L = keyDir();
   if (L.z <= 0.02) return col;
@@ -530,6 +534,10 @@ vec3 nameField(vec3 col, vec2 p, vec3 dir, float foot, float onIce, float onWate
   float K = gNfK;
   // (Nothing of the field is at this pixel: no bare ice, and no water for the blocks' image to lie in.)
   if (K * onIce <= 0.0 && onWater <= 0.0) return col;
+  // The deep water is visible through the sheet. Once the sheet is gone
+  // this attenuation is all that remains, with no cracks or film to sample.
+  float deep = smoothstep(0.035, 0.21, -dir.z) * (1.0-smoothstep(0.72,1.24,d));
+  if (K * onIce <= 0.0) return col * (1.0 - 0.48 * deep);
   float lvlS = gNfLvlS;
   vec2 il = p - uIce.xy;
   vec2 wl = RW * il;
@@ -619,9 +627,6 @@ vec3 nameField(vec3 col, vec2 p, vec3 dir, float foot, float onIce, float onWate
       col = mix(col, mix(vec3(0.9, 0.92, 0.95) * (S.key * 0.24 * (1.0 - 0.5 * gNmShade) + S.amb * 0.8), vec3(0.36, 0.44, 0.58) * (S.amb * 1.5), uNight), snake * 0.34 * K * onIce * (1.0 - pond));
     }
   }
-  // A steep view through the swept sheet shows deep water, even where a
-  // film has filled its cracks. At grazing angles the sky still mirrors.
-  float deep = smoothstep(0.035, 0.21, -dir.z) * (1.0-smoothstep(0.72,1.24,d));
   return col * (1.0 - 0.48 * deep);
 }
 `;

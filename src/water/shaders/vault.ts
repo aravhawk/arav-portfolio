@@ -226,7 +226,11 @@ vec3 vaultIce(vec3 col, vec3 dir, float progress) {
   float glowAll = 0.0;
   for (int i = 0; i < VT_N; i++) glowAll += vaultLit(i, progress);
   glowAll /= float(VT_N);
-  if (best < 0.0 && ground) {
+  bool direct = best >= 0.0;
+  vec3 origin = uCamPos, ray = dir;
+  float travel = 0.0, cov = 1.0;
+  if (!direct) {
+    if (!ground) return col;
     vec3 Ls = keyDir();
     float tw = (uCamPos.z + FREEBOARD) / -dir.z;
     vec2 pw = uCamPos.xy + dir.xy * tw;
@@ -247,37 +251,28 @@ vec3 vaultIce(vec3 col, vec3 dir, float progress) {
     col *= 1.0 - sh * mix(wet ? 0.3 : 0.4, 0.14, uNight) * nearK * within;
     // The light it throws on the water at its foot, once it is lit.
     col += vec3(0.2, 0.68, 0.82) * glowAll * exp(-d / mix(120.0, 190.0, uNight)) * mix(0.03, wet ? 0.3 : 0.14, uNight) * nearK * within;
-    if (wet) {
-      // The pool is still, and holds it: its image stands in the water, bent only by the pool's slow swell.
-      vec2 swell = vec2(sin(pw.y * 0.052 + pw.x * 0.013 + uTime * 0.5), 0.5 * sin(pw.x * 0.043 + pw.y * 0.021 + uTime * 0.4)) * 0.006;
-      vec3 rd2 = reflect(dir, normalize(vec3(-swell, 1.0)));
-      vec3 n2;
-      int f2;
-      float tF2;
-      float t2 = vaultHit(vec3(pw, -FREEBOARD) - VT_C, rd2, n2, f2, tF2);
-      if (t2 > 0.0) {
-        vec3 mc = vaultColor(vec3(pw, -FREEBOARD), rd2, t2, tF2, n2, f2, progress, 1.0);
-        // (The light inside shows in the image as a glow, never as its threads.)
-        mc += vec3(0.3, 0.8, 0.98) * glowAll * mix(0.1, 0.22, uNight) * (f2 == 0 ? 1.0 : 0.4);
-        float cosw = clamp(-dir.z, 0.0, 1.0);
-        float mir = mix(0.9, 0.62, smoothstep(0.1, 0.6, cosw)) * (1.0 - smoothstep(0.0, 520.0, t2) * 0.35);
-        col = mix(col, inAir(mc, dir, tw + t2) * 0.86, mir * nearK);
-      }
+    if (!wet) return col;
+    vec2 swell = vec2(sin(pw.y * 0.052 + pw.x * 0.013 + uTime * 0.5), 0.5 * sin(pw.x * 0.043 + pw.y * 0.021 + uTime * 0.4)) * 0.006;
+    origin = vec3(pw, -FREEBOARD);
+    ray = reflect(dir, normalize(vec3(-swell - gWake, 1.0)));
+    travel = tw;
+    best = vaultHit(origin - VT_C, ray, n, face, tF);
+    if (best <= 0.0) return col;
+    float cosw = clamp(-dir.z, 0.0, 1.0);
+    cov = mix(0.9, 0.62, smoothstep(0.1, 0.6, cosw)) * (1.0 - smoothstep(0.0, 520.0, best) * 0.35);
+  } else {
+    vec3 nA;
+    int fA;
+    float tA;
+    for (int k = 0; k < 4; k++) {
+      vec2 o2 = k == 0 ? vec2(0.5, 0.2) : k == 1 ? vec2(-0.2, 0.5) : k == 2 ? vec2(-0.5, -0.2) : vec2(0.2, -0.5);
+      vec3 rdA = normalize(dir + (uCamR * o2.x + uCamU * o2.y) * uPxAng);
+      if (vaultHit(uCamPos - VT_C, rdA, nA, fA, tA) < 0.0) cov -= 0.2;
     }
-    return col;
+    gVaultEdge = edge;
   }
-  if (best < 0.0) return col;
-  // Its outline is geometry: smoothed by counting four more rays.
-  float cov = 1.0;
-  vec3 nA;
-  int fA;
-  float tA;
-  for (int k = 0; k < 4; k++) {
-    vec2 o2 = k == 0 ? vec2(0.5, 0.2) : k == 1 ? vec2(-0.2, 0.5) : k == 2 ? vec2(-0.5, -0.2) : vec2(0.2, -0.5);
-    vec3 rdA = normalize(dir + (uCamR * o2.x + uCamU * o2.y) * uPxAng);
-    if (vaultHit(uCamPos - VT_C, rdA, nA, fA, tA) < 0.0) cov -= 0.2;
-  }
-  gVaultEdge = edge;
-  vec3 c = inAir(vaultColor(uCamPos, dir, best, tF, n, face, progress, 0.0), dir, best);
-  return mix(col, c, cov * nearK);
+  vec3 c = vaultColor(origin, ray, best, tF, n, face, progress, direct ? 0.0 : 1.0);
+  // Seen in the water, the threads inside the ice merge into a glow.
+  if (!direct) c += vec3(0.3, 0.8, 0.98) * glowAll * mix(0.1, 0.22, uNight) * (face == 0 ? 1.0 : 0.4);
+  return mix(col, inAir(c, dir, travel + best) * (direct ? 1.0 : 0.86), cov * nearK);
 }`;

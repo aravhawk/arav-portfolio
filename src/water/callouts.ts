@@ -78,8 +78,8 @@ export function makeCallouts(): Callouts {
     group: el.parentElement,
     loose: null,
   }));
-  /** Where each station's list of captions stands on a narrow screen: in the room its block of words keeps for it (left, top; px in the frame), or -1 where it keeps none. */
-  const lineY = new Map<HTMLElement, number>();
+  /** Where each station's list of captions stands on a narrow screen: in the room its block of words keeps for it (left and bottom in frame pixels), or -1 where it keeps none. */
+  const lineBottom = new Map<HTMLElement, number>();
   const lineX = new Map<HTMLElement, number>();
 
   const measure = () => {
@@ -87,15 +87,15 @@ export function makeCallouts(): Callouts {
       c.w = c.label.offsetWidth;
       c.h = c.label.offsetHeight;
     }
-    lineY.clear();
+    lineBottom.clear();
     lineX.clear();
     for (const c of calls) {
-      if (!c.group || lineY.has(c.group)) continue;
+      if (!c.group || lineBottom.has(c.group)) continue;
       // (The room is a part of the block's own layout, which no transform moves: read against the frame the captions are set in.)
       const slot = c.group.parentElement?.querySelector<HTMLElement>('[data-calls-slot]');
       const r = slot?.getBoundingClientRect();
       const host = c.group.getBoundingClientRect();
-      lineY.set(c.group, r && r.width > 2 && r.height > 2 ? r.top - host.top : -1);
+      lineBottom.set(c.group, r && r.width > 2 && r.height > 2 ? r.bottom - host.top : -1);
       lineX.set(c.group, r ? r.left - host.left : 16);
     }
   };
@@ -117,7 +117,7 @@ export function makeCallouts(): Callouts {
     for (const c of calls) {
       const inStretch = s >= c.from && s < c.to;
       // A station with more captions than a narrow frame can tie to their points sets them all as one list.
-      const loose = narrow && !!c.group && c.group.children.length > MANY && (lineY.get(c.group) ?? -1) >= 0;
+      const loose = !!c.group && c.group.children.length > MANY && (lineBottom.get(c.group) ?? -1) >= 0;
       if (loose !== c.loose) {
         c.loose = loose;
         c.el.toggleAttribute('data-loose', loose);
@@ -162,8 +162,7 @@ export function makeCallouts(): Callouts {
     // (The streams run right to left in the page's order: the list reads as they stand in the frame, left to right.)
     for (const [group, all] of lists) {
       const list = all.slice().reverse();
-      const top = lineY.get(group)!;
-      const at = layoutList(list, lineX.get(group) ?? 16, top + list.reduce((sum, c) => sum + c.h, 0) + (list.length - 1) * 5, 5);
+      const at = layoutList(list, lineX.get(group) ?? 16, lineBottom.get(group)!);
       list.forEach((c, i) => {
         c.label.style.transform = `translate3d(${at[i].lx.toFixed(1)}px,${at[i].ly.toFixed(1)}px,0)`;
       });

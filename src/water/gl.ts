@@ -129,14 +129,26 @@ export function makeTexture(gl: GL, w: number, h: number, o: TexOpts): WebGLText
   return tex;
 }
 
+// Each target here has one 2D colour attachment and no other state.
+// Check renderability once per format and context. Repeating the synchronous
+// query between draws would drain the command queue on every allocation.
+const formats = new WeakMap<GL, Set<number>>();
+
 export function makeTarget(gl: GL, w: number, h: number, o: TexOpts): Target {
   const tex = makeTexture(gl, w, h, o);
   const fbo = gl.createFramebuffer()!;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  let checked = formats.get(gl);
+  if (!checked) formats.set(gl, (checked = new Set()));
+  if (!checked.has(o.internal)) {
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      freeTarget(gl, { tex, fbo, w, h });
+      throw new Error('water: framebuffer incomplete');
+    }
+    checked.add(o.internal);
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  if (!ok) throw new Error('water: framebuffer incomplete');
   return { tex, fbo, w, h };
 }
 

@@ -11,9 +11,8 @@ import type { SceneId } from '@/water/scene-band';
  * name standing in the picture's calm corner exactly as it will stand at
  * the head of the page it opens (so the name travels there in place).
  *
- * The pictures are photographs of the scene as it is drawn, taken with the
- * words' calm in them (public/media/scenes/<scene>-band-*.webp, made by
- * .tools/out/r3g/stills.js): one for each theme, a wide one and an upright
+ * The pictures are taken from the live scene (public/media/scenes,
+ * scripts/capture-band.mts). Each theme has a wide and an upright
  * one. Only the one in use is fetched, at the width it is shown, and not
  * until it is near the screen.
  */

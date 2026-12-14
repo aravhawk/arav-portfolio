@@ -18,9 +18,10 @@ export function Film({ media }: { media: ProjectMedia }) {
     const v = video.current;
     if (!d || !v) return;
     haptic('medium');
+    if (media.kind === 'video' && media.poster) v.poster = media.poster;
     d.showModal();
     void v.play().catch(() => {});
-  }, []);
+  }, [media]);
   const close = useCallback(() => dialog.current?.close(), []);
   // (Closed by its button, by Escape or by a press on the dark round it: the film stops and goes back to its start.)
   const onClose = useCallback(() => {
@@ -52,7 +53,7 @@ export function Film({ media }: { media: ProjectMedia }) {
         }}
       >
         <div className="fl-film-frame">
-          <video ref={video} src={media.src} poster={media.poster} width={media.w} height={media.h} controls playsInline preload="none" aria-label={media.alt} />
+          <video ref={video} src={media.src} width={media.w} height={media.h} controls playsInline preload="none" aria-label={media.alt} />
           <button type="button" className="fl-film-close" onClick={close} aria-label="Close the film">
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
               <path d="M2 2l10 10M12 2 2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />

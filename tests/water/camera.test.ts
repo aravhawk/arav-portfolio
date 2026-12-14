@@ -4,6 +4,24 @@ import { describe, expect, it } from 'vitest';
 import { END_AT, HOLDS, MOVE, SETTLE_AT, type Basis, type V3, basisOf, flightKeys, groundUnder, poseAt, projectPoint, rayThrough } from '@/water/camera';
 import { COLS, DAM, DELTA, FACE, LATTICE, SHARDS, SHEET, SLAB, T2, VAULT, boardSpan, lipY, sheetCols } from '@/water/world';
 
+describe('framing the project pages and the phone switch', () => {
+  it('gives Ask Around its own view without stopping the home flight', () => {
+    for (const aspect of [390 / 659, 1200 / 601]) {
+      const band = flightKeys(aspect, undefined, true);
+      expect(band.every((k, i) => !i || k.s > band[i - 1].s)).toBe(true);
+      expect(band.some(k => k.s === composed.around)).toBe(true);
+      expect(flightKeys(aspect).some(k => k.s === composed.around)).toBe(false);
+    }
+  });
+
+  it('leaves more near bank below the dam when the phone is short', () => {
+    const framing = (height: number) => poseAt(flightKeys(0.5, undefined, false, height), composed.fork);
+    expect(framing(640).aim[2]).toBeLessThan(framing(740).aim[2]);
+    expect(framing(740).aim[2]).toBeLessThan(framing(844).aim[2]);
+    expect(framing(844)).toEqual(framing(1024));
+  });
+});
+
 /**
  * The scroll never holds still. The camera is a pure function of scroll, so
  * the rules it is authored to can be measured here, on every screen shape

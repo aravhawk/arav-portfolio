@@ -7,8 +7,8 @@
  *                  g: the same distance, smoothed more the farther from the bank (what the bed's depth is read from),
  *                  b,a: unit gradient of the distance field
  *   bedB  RGBA8    r,g: flow direction * speed (0.5 centred), b: agitation
- *   wave  RGBA16F  r: surface height, g: its velocity, b,a: height gradient
- *   vel   RGBA16F  r,g: velocity added by the pointer (px/s), b: pressure, a: divergence
+ *   wave  RGBA16F  r: height, g: vertical velocity, b: stream function
+ *   out   RGBA16F  r,g: current induced by the stroke, b,a: height gradient
  * Nothing is advected as a layer: a wake shows by bending light, and
  * meltwater is drawn by the shading pass along the current.
  */
@@ -163,6 +163,8 @@ uniform sampler2D uWave;
 uniform vec2 uShift;        // whole texels the window moved since the last step
 uniform float uDt;
 uniform float uTime;
+uniform float uFlowSpeed;
+uniform vec2 uPtrVel;
 uniform vec4 uPtr;          // pointer segment: prev.xy -> cur.xy in world px
 uniform vec2 uPtrForce;     // x: strength (speed based), y: radius px
 uniform vec4 uDrop;         // x,y world, z radius, w strength (one discrete splash)
@@ -219,6 +221,15 @@ void main() {
   h += ${WAVE_NU.toFixed(3)} * lap;                          // viscosity: damps the grid-scale modes
   h *= exp(-uDt * 0.35);
 
+  // Carry a stream function in the wave texture's spare channel. Its
+  // perpendicular gradient is divergence-free, even as the current
+  // carries it downstream. A constant value along a bank keeps flow
+  // parallel to the shore. Newly exposed cells start at rest.
+  vec3 fl = bedFlow(world);
+  vec2 src = (vec2(q) + 0.5 - fl.xy * (uFlowSpeed * uDt / dx)) / vec2(sz);
+  float stream = textureLod(uWave, src, 0.0).b * exp(-uDt * 1.2);
+  if (any(lessThan(src, vec2(0.0))) || any(greaterThan(src, vec2(1.0)))) stream = 0.0;
+
   // Pointer: a finger pushed through water leaves a trough along its path.
   // The pointer is a body moving through the water: it pushes water out
   // of where it is going and lets it back in where it has been.
@@ -229,6 +240,10 @@ void main() {
     float dbk = length(world - back);
     float gb = exp(-dbk * dbk / (uPtrForce.y * uPtrForce.y * 1.8));
     h += uPtrForce.x * (gb * 0.7 - g);
+    // An antisymmetric pair of lobes pushes along the stroke at its
+    // centre and curls back along its flanks.
+    float drive = dot(world - uPtr.zw, vec2(-uPtrVel.y, uPtrVel.x));
+    stream += drive * exp(-d * d / 484.0) * (1.0 - exp(-uDt * 40.0));
   }
   // One discrete splash (a tap, a gate closing).
   if (uDrop.w != 0.0) {
@@ -237,7 +252,6 @@ void main() {
     h -= uDrop.w * g;
   }
   // Flow that meets a bank or an inlet stirs the surface.
-  vec3 fl = bedFlow(world);
   float speed = length(fl.xy);
   if (uAmbient > 0.0) {
     // Band-limited noise that boils in place: smooth in space and time.
@@ -259,101 +273,31 @@ void main() {
     float open = smoothstep(-5.0, 1.0, f);
     h *= open;
     v *= open;
+    stream *= open;
   }
 
   // Soft absorbing band at the top and bottom of the window.
   float edgeFade = smoothstep(0.0, 6.0, float(p.y)) * smoothstep(0.0, 6.0, float(sz.y - 1 - p.y));
   h *= mix(0.9, 1.0, edgeFade);
   v *= mix(0.9, 1.0, edgeFade);
+  stream *= edgeFade * smoothstep(0.0, 6.0, -sd);
   // Whatever is thrown at it, the surface stays bounded.
-  o = vec4(clamp(h, -1.5, 1.5), clamp(v, -0.75, 0.75), 0.0, 0.0);
+  o = vec4(clamp(h, -1.5, 1.5), clamp(v, -0.75, 0.75), clamp(stream, -4800.0, 4800.0), 0.0);
 }`;
 
-/** Height gradient, stored so the shading pass needs one tap for normals. */
+/** One stencil for the wake velocity and the surface normal. */
 export const WAVE_GRAD = `${HEAD}
 uniform sampler2D uWave;
+uniform float uInvCell;
 void main() {
   ivec2 sz = textureSize(uWave, 0);
   ivec2 p = ivec2(gl_FragCoord.xy);
-  vec4 c = texelFetch(uWave, p, 0);
-  float l = texelFetch(uWave, clamp(p + ivec2(-1, 0), ivec2(0), sz - 1), 0).r;
-  float r = texelFetch(uWave, clamp(p + ivec2(1, 0), ivec2(0), sz - 1), 0).r;
-  float u = texelFetch(uWave, clamp(p + ivec2(0, -1), ivec2(0), sz - 1), 0).r;
-  float d = texelFetch(uWave, clamp(p + ivec2(0, 1), ivec2(0), sz - 1), 0).r;
-  o = vec4(c.r, c.g, (r - l) * 0.5, (d - u) * 0.5);
-}`;
-
-/**
- * Pointer-driven velocity. Advected by the bed's flow plus itself, damped,
- * forced by the moving pointer, and made divergence free below.
- */
-export const VEL_ADVECT = `${HEAD}
-${SIM_COMMON}
-uniform sampler2D uVel;
-uniform vec2 uShift;
-uniform float uDt;
-uniform float uFlowSpeed;   // px/s at flow = 1
-uniform vec4 uPtr;
-uniform vec3 uPtrVel;       // xy: pointer velocity px/s, z: radius px
-float segDist(vec2 p, vec2 a, vec2 b) {
-  vec2 pa = p - a, ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
-  return length(pa - ba * h);
-}
-void main() {
-  vec2 world = simWorld(vUv);
-  float sd = bedSd(world);
-  if (sd > 0.0) { o = vec4(0.0); return; }
-  vec2 texel = 1.0 / uSim.zw;
-  vec2 here = vUv + uShift * texel;
-  vec2 u0 = texture(uVel, here).rg;
-  vec2 total = bedFlow(world).xy * uFlowSpeed + u0;
-  vec2 src = here - total * uDt / uSim.y * texel;
-  vec2 u = texture(uVel, src).rg;
-  u *= exp(-uDt * 0.9);
-  if (uPtrVel.z > 0.0) {
-    float d = segDist(world, uPtr.xy, uPtr.zw);
-    float g = exp(-d * d / (uPtrVel.z * uPtrVel.z));
-    u += uPtrVel.xy * g * 0.55;
-  }
-  // No slip into the bank.
-  u *= smoothstep(0.0, -6.0, sd);
-  float l = length(u);
-  if (l > 900.0) u *= 900.0 / l;
-  o = vec4(u, texture(uVel, here).b, 0.0);
-}`;
-
-export const VEL_DIV = `${HEAD}
-uniform sampler2D uVel;
-void main() {
-  ivec2 sz = textureSize(uVel, 0);
-  ivec2 p = ivec2(gl_FragCoord.xy);
-  #define V(dx, dy) texelFetch(uVel, clamp(p + ivec2(dx, dy), ivec2(0), sz - 1), 0)
-  vec4 c = V(0, 0);
-  float div = 0.5 * (V(1, 0).r - V(-1, 0).r + V(0, 1).g - V(0, -1).g);
-  o = vec4(c.rg, c.b * 0.8, div);
-}`;
-
-export const VEL_PRESSURE = `${HEAD}
-uniform sampler2D uVel;
-void main() {
-  ivec2 sz = textureSize(uVel, 0);
-  ivec2 p = ivec2(gl_FragCoord.xy);
-  #define V(dx, dy) texelFetch(uVel, clamp(p + ivec2(dx, dy), ivec2(0), sz - 1), 0)
-  vec4 c = V(0, 0);
-  float pr = (V(-1, 0).b + V(1, 0).b + V(0, -1).b + V(0, 1).b - c.a) * 0.25;
-  o = vec4(c.rg, pr, c.a);
-}`;
-
-export const VEL_PROJECT = `${HEAD}
-uniform sampler2D uVel;
-void main() {
-  ivec2 sz = textureSize(uVel, 0);
-  ivec2 p = ivec2(gl_FragCoord.xy);
-  #define V(dx, dy) texelFetch(uVel, clamp(p + ivec2(dx, dy), ivec2(0), sz - 1), 0)
-  vec4 c = V(0, 0);
-  vec2 grad = 0.5 * vec2(V(1, 0).b - V(-1, 0).b, V(0, 1).b - V(0, -1).b);
-  o = vec4(c.rg - grad, c.b, c.a);
+  vec2 l = texelFetch(uWave, clamp(p + ivec2(-1, 0), ivec2(0), sz - 1), 0).rb;
+  vec2 r = texelFetch(uWave, clamp(p + ivec2(1, 0), ivec2(0), sz - 1), 0).rb;
+  vec2 u = texelFetch(uWave, clamp(p + ivec2(0, -1), ivec2(0), sz - 1), 0).rb;
+  vec2 d = texelFetch(uWave, clamp(p + ivec2(0, 1), ivec2(0), sz - 1), 0).rb;
+  vec2 current = vec2(d.y - u.y, l.y - r.y) * (0.5 * uInvCell);
+  o = vec4(current, (r.x - l.x) * 0.5, (d.x - u.x) * 0.5);
 }`;
 
 /**

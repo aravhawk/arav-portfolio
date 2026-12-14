@@ -10,6 +10,14 @@ import { REDIRECT_HOSTS, SITE_URL } from './src/lib/site';
 const nextConfig: NextConfig = {
   transpilePackages: ['next-mdx-remote'],
   agentRules: false,
+  turbopack: {
+    rules: {
+      '*.ts': {
+        condition: { path: /src\/water\/shaders\/[^/]+\.ts$/ },
+        loaders: ['./scripts/shader-loader.mts'],
+      },
+    },
+  },
   /* Pictures are served as AVIF where the browser takes it, WebP otherwise. The scenes' stills ask for the higher
      quality (still-pictures.tsx): at the default their snow and ice lose their grain. */
   images: { formats: ['image/avif', 'image/webp'], qualities: [75, 90] },

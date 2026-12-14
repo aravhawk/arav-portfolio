@@ -1,26 +1,24 @@
-/**
- * The distance transform, off the main thread. A page-sized field is about
- * a million texels; doing it here keeps startup free of long tasks.
- */
-import { signedDistance } from './sdf';
+import { type NameCut, nameMask } from './name';
+import { type DistanceMask, scaledDistance } from './sdf';
+import { loadFace, type WorkerFont } from './worker-font';
 
-interface Job {
-  id: number;
-  alpha: Uint8ClampedArray;
-  w: number;
-  h: number;
-  stride: number;
-  clamp: number;
-  scale: number;
-}
+export type NameJob = { font: WorkerFont; cut: NameCut };
 
-self.onmessage = (e: MessageEvent<Job>) => {
-  const { id, alpha, w, h, stride, clamp, scale } = e.data;
-  const sd = signedDistance(alpha, w, h, stride, 0, clamp);
-  let min = 0;
-  for (let i = 0; i < sd.length; i++) {
-    sd[i] *= scale;
-    if (sd[i] < min) min = sd[i];
+/** In the common case the two large RGBA rasters never leave the
+ * worker. Only the row layout and final distance field cross over. */
+self.onmessage = async ({ data }: MessageEvent<NameJob | DistanceMask>) => {
+  try {
+    if ('font' in data) {
+      const { mask, glyphs } = nameMask(await loadFace(data.font), data.cut);
+      const { w, h } = mask;
+      const { sd, min } = scaledDistance(mask);
+      (self as unknown as Worker).postMessage({ glyphs, ice: { sd, w, h, minSd: min } }, [sd.buffer]);
+    } else {
+      const result = scaledDistance(data);
+      (self as unknown as Worker).postMessage(result, [result.sd.buffer]);
+    }
+  } catch {
+    // The page can still supply a canvas and its own font set.
+    self.postMessage(null);
   }
-  (self as unknown as Worker).postMessage({ id, sd, min }, [sd.buffer]);
 };

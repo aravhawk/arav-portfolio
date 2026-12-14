@@ -4,11 +4,17 @@ import map from '@/water/cost-map.json';
 import { FLOOR, NEAR_FULL, RAMP, REST_FLOOR, REST_SHARE, SETTLE_MS, TRAVEL_SHARE, costAt, easeScale, expect as cost, restPace, travelPace, travelling, type PaceInput } from '@/water/pace';
 
 /** The owner's display (3456 by 2234 at 120 Hz) on a GPU twice the cost map's; the map's own GPU at 60 Hz; a phone a third as fast. */
-const M5 = (c: number, broad = false): PaceInput => ({ base: 1000 / 120, mpx: 7.72, cost: c, speed: 0.5, broad, phone: false });
-const M4 = (c: number): PaceInput => ({ base: 1000 / 60, mpx: 7.72, cost: c, speed: 1, broad: false, phone: false });
-const PHONE = (c: number): PaceInput => ({ base: 1000 / 60, mpx: 1.32, cost: c, speed: 3, broad: false, phone: true });
+const M5 = (c: number): PaceInput => ({ base: 1000 / 120, mpx: 7.72, cost: c, speed: 0.5, phone: false });
+const M4 = (c: number): PaceInput => ({ base: 1000 / 60, mpx: 7.72, cost: c, speed: 1, phone: false });
+const PHONE = (c: number): PaceInput => ({ base: 1000 / 60, mpx: 1.32, cost: c, speed: 3, phone: true });
 
 describe('the cost map', () => {
+  it('charges the program used to make the map exactly once', () => {
+    const i = { ...M4(1.9), mpx: 5.184, speed: 1.2 };
+    expect(cost(i, 1, 0)).toBeCloseTo(i.cost * i.mpx * i.speed);
+    expect(restPace(i)).toMatchObject({ every: 1, scale: 1, lean: 0 });
+  });
+
   it('covers the whole flight in both themes and both shapes', () => {
     for (const shape of ['wide', 'tall'] as const) {
       for (const theme of ['light', 'dark'] as const) {

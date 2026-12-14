@@ -1,41 +1,74 @@
 import { describe, expect, it } from 'vitest';
-import { END_AT, MELT, basisOf, flightKeys, poseAt } from '@/water/camera';
-import { F, bits, coverFlight, frameTiles, iceParts, passNeeds } from '@/water/variants';
+import { type Basis, END_AT, MELT, basisOf, flightKeys, poseAt, stillScroll } from '@/water/camera';
+import { WaterResponse } from '@/water/interaction';
+import { type Tile, F, F_ALL, approachAt, bits, coverFlight, frameTiles, iceParts, maskName, passNeeds, programCost, tileBounds } from '@/water/variants';
+import { LAKE } from '@/water/world';
 
-/** What the whole frame needs down the flight, as the page works it out before it mounts. */
-function needsFor(aspect: number) {
-  const keys = flightKeys(aspect);
-  const out: { s: number; need: number; pieces: number[] }[] = [];
-  for (let s = 0; s <= END_AT + 1e-6; s += 0.05) {
-    const pose = basisOf(poseAt(keys, s));
-    const need = passNeeds(pose, aspect, iceParts((s - MELT.from) / (MELT.to - MELT.from), 0, true), true);
-    out.push({ s, need, pieces: frameTiles(pose, aspect, need, null, Math.round(1000 * aspect), 1000).map((t) => t.mask) });
-  }
-  return out;
-}
+const lake = F.ICE | F.NAME | F.FIELD;
+const programs = coverFlight();
 
-describe('the flight is covered by a few broad variants', () => {
-  for (const aspect of [1728 / 1117, 1, 390 / 844]) {
-    const needs = needsFor(aspect);
-    const cover = coverFlight(needs);
+describe('the programs warmed before the flight', () => {
+  it('covers the registry without carrying the lake or the block down the river', () => {
+    expect(programs.reduce((m, p) => m | p, 0)).toBe(F_ALL);
+    expect(programs).toContain(0);
+    expect(programs.filter(Boolean)).toHaveLength(4);
+    expect(programs.filter(p => p & lake)).toEqual([lake]);
+    expect(programs.filter(p => p & F.SLAB)).toEqual([F.SLAB | F.CONF | F.POOL]);
+    expect(programs.every(p => bits(p) <= 6)).toBe(true);
+    expect(programs.some(p => (p & F.SEA) && (p & F.COLS))).toBe(false);
+  });
 
-    it(`every piece of every frame has one that carries it (aspect ${aspect.toFixed(2)})`, () => {
-      for (const n of needs) {
-        const here = cover.filter((c) => n.s >= c.from - 1e-6 && n.s <= c.to + 1e-6);
-        expect(here.length).toBeGreaterThan(0);
-        for (const piece of n.pieces) expect(cover.some((c) => (c.mask & piece) === piece)).toBe(true);
-        // (The whole frame's need is carried by the stretch the position is in.)
-        expect(here.some((c) => (c.mask & n.need) === n.need)).toBe(true);
+  it('clips the plate rays to all their tiles, independently of the program used to draw them', () => {
+    const tiles: Tile[] = [
+      { mask: F.ICE, px: [[0, 0, 600, 100]], area: 0.2 },
+      { mask: lake, px: [[120, 100, 320, 80], [180, 200, 90, 100]], area: 0.3 },
+      { mask: F.NAME | F.ICE, px: [[80, 220, 120, 20]], area: 0.1 },
+    ];
+    expect(tileBounds(tiles, F.NAME)).toEqual([80, 100, 440, 300]);
+    expect(tileBounds(tiles, F.SEA)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('takes the lighter route through the confluence after the block has passed', () => {
+    const choices = programs.filter(p => p & F.CONF).sort((a, b) => programCost(a) - programCost(b));
+    expect(choices.length).toBeGreaterThan(1);
+    expect(choices[0] & F.SLAB).toBe(0);
+  });
+
+  it('brings the island into the reflections gradually after the outlet', () => {
+    expect(approachAt(LAKE.y1 + 100)).toBe(0);
+    expect(approachAt(LAKE.y1 + 275)).toBeCloseTo(0.5);
+    expect(approachAt(LAKE.y1 + 450)).toBe(1);
+  });
+
+  // Include both sides of the portrait breakpoint and the wide view
+  // after a resize. No resampling or shader compilation on rotation.
+  for (const aspect of [0.36, 390 / 844, 0.89, 0.9, 1, 1728 / 1117, 2.4, 3.55]) {
+    it(`covers every tile, including reduced motion (aspect ${aspect.toFixed(2)})`, () => {
+      const keys = flightKeys(aspect);
+      const missing = new Set<string>();
+      const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => {
+        const r = new WaterResponse();
+        r.aim(x, y);
+        return r;
+      });
+      const check = (s: number, cam: Basis) => {
+        const ice = iceParts((s - MELT.from) / (MELT.to - MELT.from), 0, true);
+        const need = passNeeds(cam, aspect, ice, true);
+        if (need & lake && need & ~lake) missing.add(maskName(need));
+        for (const { mask } of frameTiles(cam, aspect, need, null, Math.round(1000 * aspect), 1000)) {
+          if (!programs.some(p => (mask & p) === mask)) missing.add(maskName(mask));
+        }
+      };
+      for (let i = 0; i <= Math.ceil(END_AT * 40); i++) {
+        const scroll = Math.min(END_AT, i / 40);
+        const pose = poseAt(keys, scroll);
+        const still = stillScroll(scroll);
+        check(scroll, basisOf(pose));
+        check(still, basisOf(poseAt(keys, still)));
+        // A pointer at the edge tips the camera past its authored pose.
+        for (const response of corners) check(scroll, response.camera(pose, (i + 1) * 16.67));
       }
-    });
-
-    it(`they are few, and none carries the lake's ice past the lake (aspect ${aspect.toFixed(2)})`, () => {
-      expect(new Set(cover.map((c) => c.mask)).size).toBeLessThanOrEqual(4);
-      const lake = F.ICE | F.NAME | F.FIELD;
-      for (const c of cover) if (c.mask & lake) expect(c.to).toBeLessThan(MELT.to + 0.3);
-      // (And the block is not carried through the lower river.)
-      for (const c of cover) if (c.mask & F.SLAB) expect(c.from).toBeLessThan(10);
-      for (const c of cover) expect(bits(c.mask)).toBeLessThanOrEqual(9);
+      expect([...missing]).toEqual([]);
     });
   }
 });

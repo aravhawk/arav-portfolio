@@ -260,7 +260,7 @@ function reachBank(y: number): number {
  * of itself, and the two stations the home page has recomposed for its own
  * words keep the frames those pages were laid out on.
  */
-export function flightKeys(aspect: number, sunAz = SUN_END_AZ, band = false): Key[] {
+export function flightKeys(aspect: number, sunAz = SUN_END_AZ, band = false, height = Infinity): Key[] {
   const g = band ? 0.1 : 1;
   /** A station's move: its composed frame, the place in that frame that holds still, and how the eye goes. */
   const move = (at: Pose, sx: number, sy: number, push: number, arc: number, rise: number, z = 0): Move => ({ at, pivot: under(at, aspect, sx, sy, z), push: push * g, arc: arc * g, rise: rise * g });
@@ -296,7 +296,7 @@ export function flightKeys(aspect: number, sunAz = SUN_END_AZ, band = false): Ke
       { s: OUTLET_AT - 0.12, pos: [1380, 1640 + DY, 200], aim: [1500, 2190 + DY, 0], fov: wideFov },
   ];
   return timeline.flatMap(({ camera, start, stop, end }) => camera({
-    aspect, upright, band, g, start, stop, end, move, holdKeys, opening, reach,
+    aspect, height, upright, band, g, start, stop, end, move, holdKeys, opening, reach,
     ending: sea => seaKeys(aspect, sunAz, start, g, sea),
   }));
 }

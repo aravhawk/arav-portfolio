@@ -105,6 +105,11 @@ float nameFoot(vec2 u) {
     vec4 f = uLtF[i];
     vec4 r = uLtR[i];
     vec2 q = u - f.xy;
+    // A rotated footprint fits in a square of half-width f.z + f.w.
+    // Its signed distance is at least this gap. Skip it only if it
+    // can affect neither the nearest foot nor the extent of open water.
+    float gap = max(abs(q.x), abs(q.y)) - f.z - f.w;
+    if (gap > d && r.z - gap < op) continue;
     q = abs(vec2(q.x * r.x + q.y * r.y, q.y * r.x - q.x * r.y)) - f.zw;
     float di = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
     d = min(d, di);
