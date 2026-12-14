@@ -12,7 +12,10 @@ let listening = false;
 
 function loop(now: number) {
   raf = requestAnimationFrame(loop);
-  for (let i = 0; i < subs.length; i++) subs[i].fn(now);
+  // A subscriber may unsubscribe itself or another during the frame: walk a copy so none is skipped,
+  // and skip any that left before its turn.
+  const list = subs.slice();
+  for (let i = 0; i < list.length; i++) if (subs.includes(list[i])) list[i].fn(now);
 }
 
 function start() {
