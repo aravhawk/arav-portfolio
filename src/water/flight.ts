@@ -263,13 +263,17 @@ export class FlightEngine extends WaterEngine {
       if (isCancelled()) return;
       this.onStep('build', stood, masks.length);
       stood++;
-      const v = this.variants.get(`${mask}:${mode}`);
-      if (!v || v.live) continue;
-      for (let n = 0; n < 1500 && v.pending && !compileDone(gl, v.pending) && !gl.isContextLost(); n++) await wait();
-      this.take();
+      let v = this.begin(mask, mode);
+      if (v?.live) continue;
+      while (v?.pending) {
+        for (let n = 0; n < 1500 && v.pending && !compileDone(gl, v.pending) && !gl.isContextLost(); n++) await wait();
+        this.take();
+        if (!v.failed || v.mode === 'any') break;
+        v = this.begin(mask, 'any');
+      }
       // A partial route can drop a whole subject later. Fall back to the
       // readable page while we still have its poster and loading state.
-      if (!v.prog) throw new Error(`Flight program unavailable: ${maskName(mask)}`);
+      if (!v?.prog) throw new Error(`Flight program unavailable: ${maskName(mask)}`);
       for (let n = 0; n < 1500 && this.warming(); n++) await wait();
       this.warmOne(v);
       for (let n = 0; n < 1500 && this.warming(); n++) await wait();
@@ -295,13 +299,19 @@ export class FlightEngine extends WaterEngine {
     return this.theme >= 0.5 ? 'night' : 'day';
   }
 
-  /** Hand a variant to the driver. Nothing here waits for it. */
-  private begin(mask: number, mode: Mode) {
+  /** Hand a variant to the driver once. If it rejected a specialised
+   * program, try the same subjects with a uniform for the light. */
+  private begin(mask: number, mode: Mode): Variant | undefined {
     const key = `${mask}:${mode}`;
-    if (this.variants.has(key) || this.gl.isContextLost()) return;
+    const existing = this.variants.get(key);
+    if (existing?.failed && mode !== 'any') return this.begin(mask, 'any');
+    if (existing || this.gl.isContextLost()) return existing;
     const now = performance.now();
     this.note('link', key);
-    this.variants.set(key, { mask, mode, pending: compileBegin(this.gl, flightSource(mask, MODE_DEFS[mode]), `flight:${maskName(mask)}:${mode}`), prog: null, failed: false, began: now, took: 0, warm: false, live: false });
+    const pending = compileBegin(this.gl, flightSource(mask, MODE_DEFS[mode]), `flight:${maskName(mask)}:${mode}`);
+    const v = { mask, mode, pending, prog: null, failed: false, began: now, took: 0, warm: false, live: false };
+    this.variants.set(key, v);
+    return v;
   }
 
   /** Take what the driver has finished. True when a variant has arrived. */
@@ -396,9 +406,8 @@ export class FlightEngine extends WaterEngine {
       // The last frame before a dissolve still belongs to the old theme.
       // Its pieces tell us nothing about gaps in the new one's coverage.
       if (t.by.mode !== mode || (t.by.mask & t.mask) === t.mask) continue;
-      const v = this.variants.get(`${t.mask}:${mode}`);
-      if (!v) this.begin(t.mask, mode);
-      else if (v.prog && !v.warm) this.warmOne(v);
+      const v = this.begin(t.mask, mode);
+      if (v?.prog && !v.warm) this.warmOne(v);
       return;
     }
   }
@@ -494,7 +503,6 @@ export class FlightEngine extends WaterEngine {
    * copy of the previous frame over the newly lit picture.
    */
   private themeWant: number | null = null;
-  private themeAsked = 0;
   setTheme(t: number, instant = false) {
     if (!THEMED || instant || !this.variants.size) {
       super.setTheme(t, true);
@@ -502,11 +510,10 @@ export class FlightEngine extends WaterEngine {
       return;
     }
     this.themeWant = t;
-    this.themeAsked = performance.now();
     this.dirty = true;
   }
   /** Whether the theme is to change with this frame: the frame is then drawn in the old theme once more, and copied. */
-  private turnTheme(now: number): boolean {
+  private turnTheme(): boolean {
     if (this.themeWant === null) return false;
     if (this.themeWant === this.themeTarget) {
       this.themeWant = null;
@@ -519,22 +526,25 @@ export class FlightEngine extends WaterEngine {
     // a scroll and issue at most one new first draw per fence at rest.
     const moving = !this.quiet && this.trip.on;
     let busy = this.warming() || moving;
-    if (moving) this.themeAsked = now;
     const reach = this.firstNeeds ? this.drawnTiles.map((t) => t.mask) : this.cover;
     for (const mask of reach) {
-      const v = this.variants.get(`${mask}:${other}`);
-      if (!v) this.begin(mask, other);
-      else if (v.prog && !v.warm && !busy) {
+      const v = this.begin(mask, other);
+      // Both versions failed. Preserve the complete, interactive scene
+      // and its matching ink instead of dropping a subject on the turn.
+      if (v?.failed) {
+        this.themeWant = null;
+        return false;
+      }
+      if (v?.prog && !v.warm && !busy) {
         this.warmOne(v);
         busy = true;
       }
-      if (!v?.live && !v?.failed) ready = false;
+      if (!v?.live) ready = false;
     }
-    // (Still at the driver's: the picture waits in the theme it has. A driver that never answers is not waited for.)
-    if ((!ready || this.warming()) && now - this.themeAsked < 6000) {
-      this.dirty = true;
-      return false;
-    }
+    // A slow link or a background tab can outlast any wall-clock
+    // timeout. The previous lighting stays live until all the fences pass.
+    if (!ready || this.warming()) return false;
+    this.dirty = true;
     return true;
   }
   /** The frame just drawn, copied to a canvas laid over this one, which then fades out: what the new theme's picture comes in under. */
@@ -1549,7 +1559,7 @@ export class FlightEngine extends WaterEngine {
     // this a reader who has asked for no motion and reaches a subject before its variant is ready would not see it.)
     if (this.take()) this.dirty = true;
     // (The theme changes with this frame if the other theme stands ready: this frame is the last of the old one, and is copied.)
-    const turn = this.turnTheme(clock);
+    const turn = this.turnTheme();
     const turned = () => {
       if (!turn || this.themeWant === null) return;
       this.dissolve(this.themeWant);
@@ -1617,10 +1627,9 @@ export class FlightEngine extends WaterEngine {
     this.take();
     const busy = this.warming();
     for (const t of this.tiles(cam, aspect, need)) {
-      if (!this.firstNeeds && Array.from(this.variants.values()).some(v => v.live && v.mode === mode && (v.mask & t.mask) === t.mask)) continue;
-      const v = this.variants.get(`${t.mask}:${mode}`);
-      if (!v) this.begin(t.mask, mode);
-      else if (v.prog && !v.warm && !busy) this.warmOne(v);
+      if (!this.firstNeeds && Array.from(this.variants.values()).some(v => v.live && (v.mode === mode || v.mode === 'any') && (v.mask & t.mask) === t.mask)) continue;
+      const v = this.begin(t.mask, mode);
+      if (v?.prog && !v.warm && !busy) this.warmOne(v);
       if (!v?.live) ready = false;
     }
     return ready;

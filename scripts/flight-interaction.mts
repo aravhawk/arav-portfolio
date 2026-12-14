@@ -184,24 +184,46 @@ try {
     await page.close();
   }
 
-  // Hidden canvases and an incomplete set of route programs must both
-  // release the page. Simulate one driver rejecting just the lake.
-  for (const mode of ['forced', 'print', 'shader']) {
-    const page = await browser.newPage();
-    if (mode === 'shader') {
-      await page.addInitScript(() => {
+  // A failed first load releases the page. On a theme switch, the
+  // renderer can retry the same lake with a uniform light or keep the
+  // previous picture. Never show a lake without its lettering.
+  for (const mode of ['forced', 'print', 'shader', 'night', 'night-and-retry']) {
+    const page = await browser.newPage({ colorScheme: 'light' });
+    if (mode === 'forced' || mode === 'print') {
+      await page.emulateMedia(mode === 'print' ? { media: 'print' } : { forcedColors: 'active' });
+    } else {
+      await page.addInitScript((reject: string) => {
         const proto = WebGL2RenderingContext.prototype;
         const { shaderSource } = proto;
         proto.shaderSource = function (shader, source) {
-          if (source.includes('#define F_NAME')) {
+          const block = reject === 'shader' || source.includes('#define NIGHT') ||
+            (reject === 'night-and-retry' && !source.includes('#define DAY'));
+          if (block && source.includes('#define F_NAME')) {
             document.documentElement.dataset.rejected = 'lake';
             source += '\n#error test_lake_program_failure\n';
           }
           shaderSource.call(this, shader, source);
         };
-      });
-    } else await page.emulateMedia(mode === 'print' ? { media: 'print' } : { forcedColors: 'active' });
+      }, mode);
+    }
     await page.goto(url);
+    if (mode.startsWith('night')) {
+      await page.waitForSelector('html[data-picture] .flight-canvas[data-light="light"]');
+      await page.getByRole('switch', { name: 'Dark theme' }).click();
+      await page.waitForFunction(() => {
+        const e = window.__flight?.engine;
+        return document.documentElement.dataset.rejected === 'lake' && e?.themeWant === null;
+      });
+      const expected = mode === 'night' ? 'dark' : 'light';
+      await page.waitForSelector(`.flight-canvas[data-light="${expected}"]`);
+      const info = await page.evaluate(() => window.__flight.engine.info);
+      assert.ok(info.settled && info.needed.includes('name'), mode);
+      assert.ok(info.variant.endsWith(mode === 'night' ? ':any' : ':day'), info.variant);
+      await page.mouse.move(900, 430);
+      await page.waitForFunction(() => window.__flight.engine.response.x > 0.02);
+      await page.close();
+      continue;
+    }
     await page.waitForFunction(() => document.documentElement.dataset.flight === 'off');
     await page.waitForTimeout(750);
     const readable = await page.evaluate(() => {
