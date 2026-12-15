@@ -1,80 +1,86 @@
 {
   "schemaVersion": 1,
-  "retrievedAt": "2026-12-08T00:21:23.867Z",
+  "retrievedAt": "2026-12-15T08:21:01.965Z",
   "ollama": {
-    "retrievedAt": "2026-12-08T00:21:23.867Z",
+    "retrievedAt": "2026-12-15T08:21:01.965Z",
     "source": "https://ollama.com/aravhawk",
     "endpoints": [
       "https://ollama.com/aravhawk",
       "https://ollama.com/aravhawk/<model>"
     ],
-    "total": 18446,
+    "total": 18660,
     "models": [
       {
         "name": "qwen3.5-opus-4.6",
-        "pulls": 9544,
+        "pulls": 9615,
         "url": "https://ollama.com/aravhawk/qwen3.5-opus-4.6",
         "uploadedAt": "2026-04-01T03:58:00.000Z"
       },
       {
         "name": "llama4",
-        "pulls": 7377,
+        "pulls": 7413,
         "url": "https://ollama.com/aravhawk/llama4",
         "uploadedAt": "2025-04-11T02:23:00.000Z"
       },
       {
         "name": "gemma4",
-        "pulls": 1322,
+        "pulls": 1352,
         "url": "https://ollama.com/aravhawk/gemma4",
         "uploadedAt": "2026-04-14T04:54:00.000Z"
       },
       {
         "name": "qwen3.6",
-        "pulls": 203,
+        "pulls": 214,
         "url": "https://ollama.com/aravhawk/qwen3.6",
         "uploadedAt": "2026-04-25T01:34:00.000Z"
+      },
+      {
+        "name": "cadence-9b",
+        "pulls": 66,
+        "url": "https://ollama.com/aravhawk/cadence-9b",
+        "uploadedAt": "2026-12-10T05:22:00.000Z"
       }
     ]
   },
   "npm": {
-    "retrievedAt": "2026-12-08T00:21:23.867Z",
+    "retrievedAt": "2026-12-15T08:21:01.965Z",
     "source": "https://www.npmjs.com/package/@aravhawk/cc-switch",
     "endpoints": [
       "https://api.npmjs.org/downloads/range/<start>:<end>/<package>",
       "https://api.npmjs.org/downloads/point/last-month/<package>"
     ],
-    "allTime": 10781,
-    "lastMonth": 1077,
+    "allTime": 11136,
+    "lastMonth": 1249,
     "packages": [
       {
         "name": "@aravhawk/cc-switch",
         "firstPublished": "2026-02-01",
-        "allTime": 10781,
-        "lastMonth": 1077,
+        "allTime": 11136,
+        "lastMonth": 1249,
         "url": "https://www.npmjs.com/package/@aravhawk/cc-switch"
       }
     ]
   },
   "contributions": {
-    "retrievedAt": "2026-12-08T00:21:23.867Z",
+    "retrievedAt": "2026-12-15T08:21:01.965Z",
     "source": "https://github.com/aravhawk",
     "endpoints": [
       "https://github.com/users/aravhawk/contributions?from=<YYYY>-01-01&to=<YYYY>-12-31",
       "https://github.com/users/aravhawk/contributions"
     ],
-    "lifetime": 6436,
+    "lifetime": 7561,
     "byYear": {
       "2021": 11,
       "2022": 16,
       "2023": 2,
       "2024": 162,
       "2025": 186,
-      "2026": 6059
+      "2026": 7184
     },
-    "last12Months": 6062
+    "last12Months": 7187
   },
   "mergedPrs": {
-    "retrievedAt": "2026-12-08T00:21:23.867Z",
+    "retrievedAt": "2026-12-15T08:21:01.965Z",
     "source": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk+-user%3Aaravhawk+-user%3Ainfiniflop+-user%3A2ALabz+-user%3Anextup-inspired+-user%3Anavkarcaterers+-repo%3AAvinashDevineni%2FThrasherAndChambersWebsite+-repo%3AKanishksasi%2FInvesto&type=pullrequests",
     "totalSource": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk&type=pullrequests",
     "endpoints": [
@@ -92,9 +98,23 @@
       "Kanishksasi/Investo"
     ],
     "requireMergedByOther": false,
-    "upstream": 24,
-    "total": 280,
+    "upstream": 26,
+    "total": 384,
     "ledger": [
+      {
+        "repo": "AJDSBS/tonyStark",
+        "number": 15,
+        "title": "Unify voice and gesture control natively",
+        "mergedAt": "2026-12-15T06:42:38Z",
+        "url": "https://github.com/AJDSBS/tonyStark/pull/15"
+      },
+      {
+        "repo": "pingdotgg/t3code",
+        "number": 56288,
+        "title": "fix(gitlab): show issue label changes after the first 100 events",
+        "mergedAt": "2026-12-15T04:10:17Z",
+        "url": "https://github.com/pingdotgg/t3code/pull/56288"
+      },
       {
         "repo": "AJDSBS/tonyStark",
         "number": 14,
