@@ -22,7 +22,7 @@
     "lenis": "^1.3.27",
     "lucide-react": "^1.28.0",
     "motion": "^13.0.0",
-    "next": "16.4.5",
+    "next": "16.5.2",
     "next-mdx-remote": "^6.0.0",
     "posthog-js": "^1.456.5",
     "react": "^19.2.8",
@@ -44,7 +44,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "eslint": "^9.39.5",
-    "eslint-config-next": "16.4.5",
+    "eslint-config-next": "16.5.2",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
     "vitest": "^5.1.0"
