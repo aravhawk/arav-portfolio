@@ -1,86 +1,86 @@
 {
   "schemaVersion": 1,
-  "retrievedAt": "2026-12-15T08:21:01.965Z",
+  "retrievedAt": "2026-12-21T20:05:04.043Z",
   "ollama": {
-    "retrievedAt": "2026-12-15T08:21:01.965Z",
+    "retrievedAt": "2026-12-21T20:05:04.000Z",
     "source": "https://ollama.com/aravhawk",
     "endpoints": [
       "https://ollama.com/aravhawk",
       "https://ollama.com/aravhawk/<model>"
     ],
-    "total": 18660,
+    "total": 19176,
     "models": [
       {
         "name": "qwen3.5-opus-4.6",
-        "pulls": 9615,
+        "pulls": 9758,
         "url": "https://ollama.com/aravhawk/qwen3.5-opus-4.6",
         "uploadedAt": "2026-04-01T03:58:00.000Z"
       },
       {
         "name": "llama4",
-        "pulls": 7413,
+        "pulls": 7539,
         "url": "https://ollama.com/aravhawk/llama4",
         "uploadedAt": "2025-04-11T02:23:00.000Z"
       },
       {
         "name": "gemma4",
-        "pulls": 1352,
+        "pulls": 1429,
         "url": "https://ollama.com/aravhawk/gemma4",
         "uploadedAt": "2026-04-14T04:54:00.000Z"
       },
       {
         "name": "qwen3.6",
-        "pulls": 214,
+        "pulls": 272,
         "url": "https://ollama.com/aravhawk/qwen3.6",
         "uploadedAt": "2026-04-25T01:34:00.000Z"
       },
       {
         "name": "cadence-9b",
-        "pulls": 66,
+        "pulls": 178,
         "url": "https://ollama.com/aravhawk/cadence-9b",
         "uploadedAt": "2026-12-10T05:22:00.000Z"
       }
     ]
   },
   "npm": {
-    "retrievedAt": "2026-12-15T08:21:01.965Z",
+    "retrievedAt": "2026-12-21T20:05:04.000Z",
     "source": "https://www.npmjs.com/package/@aravhawk/cc-switch",
     "endpoints": [
       "https://api.npmjs.org/downloads/range/<start>:<end>/<package>",
       "https://api.npmjs.org/downloads/point/last-month/<package>"
     ],
-    "allTime": 11136,
-    "lastMonth": 1249,
+    "allTime": 11787,
+    "lastMonth": 1718,
     "packages": [
       {
         "name": "@aravhawk/cc-switch",
         "firstPublished": "2026-02-01",
-        "allTime": 11136,
-        "lastMonth": 1249,
+        "allTime": 11787,
+        "lastMonth": 1718,
         "url": "https://www.npmjs.com/package/@aravhawk/cc-switch"
       }
     ]
   },
   "contributions": {
-    "retrievedAt": "2026-12-15T08:21:01.965Z",
+    "retrievedAt": "2026-12-21T20:05:04.000Z",
     "source": "https://github.com/aravhawk",
     "endpoints": [
       "https://github.com/users/aravhawk/contributions?from=<YYYY>-01-01&to=<YYYY>-12-31",
       "https://github.com/users/aravhawk/contributions"
     ],
-    "lifetime": 7561,
+    "lifetime": 7757,
     "byYear": {
       "2021": 11,
       "2022": 16,
       "2023": 2,
       "2024": 162,
       "2025": 186,
-      "2026": 7184
+      "2026": 7380
     },
-    "last12Months": 7187
+    "last12Months": 7380
   },
   "mergedPrs": {
-    "retrievedAt": "2026-12-15T08:21:01.965Z",
+    "retrievedAt": "2026-12-21T20:05:04.000Z",
     "source": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk+-user%3Aaravhawk+-user%3Ainfiniflop+-user%3A2ALabz+-user%3Anextup-inspired+-user%3Anavkarcaterers+-repo%3AAvinashDevineni%2FThrasherAndChambersWebsite+-repo%3AKanishksasi%2FInvesto&type=pullrequests",
     "totalSource": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk&type=pullrequests",
     "endpoints": [
@@ -98,9 +98,30 @@
       "Kanishksasi/Investo"
     ],
     "requireMergedByOther": false,
-    "upstream": 26,
-    "total": 384,
+    "upstream": 29,
+    "total": 412,
     "ledger": [
+      {
+        "repo": "jainara-git/t3code",
+        "number": 15,
+        "title": "Keep active Boat sandboxes renewed during stalled sync and monitor provider SSH connections",
+        "mergedAt": "2026-12-21T06:24:20Z",
+        "url": "https://github.com/jainara-git/t3code/pull/15"
+      },
+      {
+        "repo": "pingdotgg/t3code",
+        "number": 59474,
+        "title": "fix(source-control): clone repositories from Bitbucket, GitCafe and TanStack Source page URLs",
+        "mergedAt": "2026-12-18T18:17:23Z",
+        "url": "https://github.com/pingdotgg/t3code/pull/59474"
+      },
+      {
+        "repo": "pingdotgg/t3code",
+        "number": 57675,
+        "title": "fix: accept gh co alias in pull request link input",
+        "mergedAt": "2026-12-16T18:08:56Z",
+        "url": "https://github.com/pingdotgg/t3code/pull/57675"
+      },
       {
         "repo": "AJDSBS/tonyStark",
         "number": 15,
