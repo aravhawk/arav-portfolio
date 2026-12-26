@@ -391,10 +391,12 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
   });
   ro.observe(host);
   if (words) ro.observe(words);
-  const io = new IntersectionObserver((e) => {
-    a.visible = e.some((x) => x.isIntersecting);
+  // Touching the viewport edge counts as intersecting even with no visible pixels.
+  const io = new IntersectionObserver((entries) => {
+    const entry = entries[entries.length - 1];
+    a.visible = entry.isIntersecting && entry.intersectionRatio > 0;
     if (!a.visible) engine.clearInput();
-  });
+  }, { threshold: Number.EPSILON });
   io.observe(host);
 
   // What the stations carry.
