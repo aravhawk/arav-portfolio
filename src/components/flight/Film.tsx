@@ -20,6 +20,7 @@ export function Film({ media }: { media: ProjectMedia }) {
     haptic('medium');
     if (media.kind === 'video' && media.poster) v.poster = media.poster;
     d.showModal();
+    if (v.error) v.load();
     void v.play().catch(() => {});
   }, [media]);
   const close = useCallback(() => dialog.current?.close(), []);
