@@ -157,11 +157,16 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
       const [bed, programs] = await Promise.allSettled([carveBed(engine, coarse, first.tribs, ready), ready]);
       if (programs.status === 'rejected') throw programs.reason;
       if (bed.status === 'rejected') throw bed.reason;
+      if (engine.gl.isContextLost()) {
+        engine.destroy();
+        return null;
+      }
       installBed(engine, bed.value, first.tribs);
     } catch (err) {
+      // A lost context is local to this canvas. The next page can try again.
+      failed = !engine?.gl.isContextLost();
       engine?.destroy();
       if (process.env.NODE_ENV !== 'production') console.warn(err);
-      failed = true;
       return null;
     }
     const s: Shared = { engine, canvas, tribKey: (first.tribs ?? []).join(','), off: () => {}, dispose: () => {} };
@@ -169,14 +174,14 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
     engine.iceRect = { x: NAME.x - 750, y: NAME.y - 300, w: 1500, h: 600 };
     engine.setIce({ sd: new Float32Array(64 * 64).fill(400), w: 64, h: 64, minSd: -1 });
 
-    // A lost context draws nothing: the still comes back in its place.
-    canvas.addEventListener('webglcontextlost', () => {
-      if (active) {
-        active.drawn = false;
-        active.host.removeAttribute('data-band');
-        active.visible = false;
-      }
-    });
+    // Leave the still in place and retire this engine before another
+    // visibility notification or route can reuse its lost context.
+    const lost = () => {
+      if (shared !== s) return;
+      active?.clean();
+      release();
+    };
+    canvas.addEventListener('webglcontextlost', lost);
     const onTheme = () => engine.setTheme(themeNow());
     const onStill = () => engine.setStill(mqStill.matches);
     window.addEventListener('themechange', onTheme);
@@ -251,6 +256,7 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
 
     s.dispose = () => {
       s.off();
+      canvas.removeEventListener('webglcontextlost', lost);
       window.removeEventListener('themechange', onTheme);
       mqStill.removeEventListener('change', onStill);
       offWater();
@@ -456,8 +462,9 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
 
   return {
     detach() {
+      if (active !== a) return;
       a.clean();
-      if (!active) scheduleKill();
+      scheduleKill();
     },
   };
 }

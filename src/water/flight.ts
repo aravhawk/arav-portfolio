@@ -2604,6 +2604,19 @@ export async function mountFlight(root: HTMLElement, isCancelled: () => boolean 
   };
   railEl?.addEventListener('click', onRail);
 
+  // Native Tab scrolling reaches the pinned section before its links
+  // appear. Use the rail's composed frame for a still-hidden target.
+  const revealFocus = () => {
+    const el = document.activeElement;
+    if (html.dataset.flight !== 'on' || !el?.matches(':focus-visible')) return;
+    const section = el.closest<HTMLElement>('[data-fl]');
+    if (!section || !el.closest('[data-call]:not([data-on]), [data-fl-from]:not([data-on]), [data-at]:not([data-in]), [data-gone], [data-fl-set]:not([data-set])')) return;
+    const hit = rail[sections.indexOf(section)];
+    if (hit) window.scrollTo(0, Math.round(hit.at * unit));
+  };
+  document.addEventListener('focusin', revealFocus);
+  revealFocus();
+
   const ro = new ResizeObserver(onResize);
   ro.observe(document.body);
   window.addEventListener('resize', onResize);
@@ -2817,6 +2830,7 @@ export async function mountFlight(root: HTMLElement, isCancelled: () => boolean 
       forkWatch.disconnect();
       visibility.disconnect();
       railEl?.removeEventListener('click', onRail);
+      document.removeEventListener('focusin', revealFocus);
       window.clearTimeout(boxTimer);
       heroTimers.forEach((t) => window.clearTimeout(t));
       for (const type of INPUTS) window.removeEventListener(type, onInput);

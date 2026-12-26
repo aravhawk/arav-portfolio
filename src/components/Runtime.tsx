@@ -26,7 +26,8 @@ export function Runtime() {
     const start = async () => {
       if (!fine.matches || reduced.matches || lenis) return;
       const { default: Lenis } = await import('lenis');
-      if (cancelled) return;
+      // Preferences can change, or another start can finish, during the import.
+      if (cancelled || !fine.matches || reduced.matches || lenis) return;
       // (While the home page's loading sequence holds the page at its top, a wheel is not gathered up to be spent later.)
       lenis = new Lenis({ autoRaf: false, lerp: 0.115, wheelMultiplier: 1, anchors: true, prevent: () => /^(cold|warm)$/.test(document.documentElement.dataset.load ?? '') });
       off = onFrame((now) => lenis?.raf(now), 0);
