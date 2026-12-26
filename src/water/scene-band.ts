@@ -125,6 +125,21 @@ function firstPose(scene: SceneId, aspect: number): Pose {
   return own ? own[0] : poseAt(flightKeys(aspect, undefined, true), (bandFor(scene)?.stop ?? 0));
 }
 
+// Unlike the home flight, a band has no loading screen to time out a silent
+// worker. Bound the carving alone so slow shader builds can still finish.
+async function carveBandBed(engine: FlightEngine, coarse: boolean, tribs?: number[], ready?: Promise<void>) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 15000);
+  try {
+    return await carveBed(engine, coarse, tribs, ready, controller.signal);
+  } catch (err) {
+    if (controller.signal.aborted) return null;
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 function start(first: BandOpts, aspect: number): Promise<Shared | null> {
   if (shared) return Promise.resolve(shared);
   if (failed) return Promise.resolve(null);
@@ -145,10 +160,11 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
       const pose0 = basisOf(firstPose(first.scene, aspect));
       engine.firstNeeds = engine.firstPieces(pose0, aspect, passNeeds(pose0, aspect, first.scene === 'lake' ? LAKE_ICE : NO_ICE, false));
       const ready = engine.prepare();
-      const [bed, programs] = await Promise.allSettled([carveBed(engine, coarse, first.tribs, ready), ready]);
+      const [bed, programs] = await Promise.allSettled([carveBandBed(engine, coarse, first.tribs, ready), ready]);
       if (programs.status === 'rejected') throw programs.reason;
       if (bed.status === 'rejected') throw bed.reason;
-      if (engine.gl.isContextLost()) {
+      // A timeout, like context loss, leaves the next route free to retry.
+      if (!bed.value || engine.gl.isContextLost()) {
         engine.destroy();
         return null;
       }
@@ -394,8 +410,8 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
   if (tribKey && tribKey !== s.tribKey) {
     recarve = window.setTimeout(async () => {
       const coarse = window.matchMedia('(pointer: coarse)').matches;
-      const bed = await carveBed(engine, coarse, opts.tribs);
-      if (!alive() || active !== a) return;
+      const bed = await carveBandBed(engine, coarse, opts.tribs);
+      if (!bed || !alive() || active !== a) return;
       installBed(engine, bed, opts.tribs);
       s.tribKey = tribKey;
     }, 0);

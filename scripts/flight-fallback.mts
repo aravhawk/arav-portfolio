@@ -46,6 +46,27 @@ try {
     }
     await page.close();
   }
+
+  // Inner pages share one startup promise. A silent worker must not strand the next route on its still.
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (job) {
+      if (!job?.initial) return post.call(this, job);
+      Worker.prototype.postMessage = post;
+      document.documentElement.dataset.bedWaiting = '';
+    };
+  });
+  await page.goto(process.argv[2] + '/work');
+  await page.waitForSelector('html[data-bed-waiting]');
+  await page.clock.fastForward(15000);
+  await page.clock.runFor(1000);
+  assert.equal(page.workers().length, 0, 'stalled band worker outlived the fallback');
+  await page.locator('a[href="/work/infiniview"]').first().click();
+  await page.waitForURL('**/work/infiniview');
+  await page.waitForSelector('[data-band] canvas');
+  await page.close();
 } finally {
   await browser.close();
 }
