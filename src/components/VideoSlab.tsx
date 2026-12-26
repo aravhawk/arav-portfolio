@@ -50,6 +50,8 @@ export function VideoSlab({ media }: { media: ProjectMedia }) {
     const v = ref.current;
     if (!v) return;
     haptic('medium');
+    // A failed fetch leaves the element in an error state until it reloads.
+    if (v.error) v.load();
     if (v.paused) void v.play().catch(() => {});
     else v.pause();
   };
@@ -67,6 +69,7 @@ export function VideoSlab({ media }: { media: ProjectMedia }) {
         loop
         playsInline
         preload="none"
+        onError={() => setPlaying(false)}
         aria-label={media.alt}
       />
       {/* The control sits under the picture, never on it: the film has its
