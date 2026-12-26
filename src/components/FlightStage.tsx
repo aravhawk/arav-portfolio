@@ -41,7 +41,7 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
   }, [posters]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = window.__flightWait?.controller ?? new AbortController();
     let handle: FlightHandle | null = null;
     let stopLoading: (() => void) | undefined;
     const el = root.current;
@@ -49,7 +49,7 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
     const media = window.matchMedia(PLAIN_VIEW);
     const html = document.documentElement;
     // A late renderer must not replace the plain page under a reader's focus.
-    const stopped = () => cancelled || !!window.__flightWait?.expired;
+    const stopped = () => controller.signal.aborted;
     const plain = () => {
       stopLoading?.();
       html.dataset.flight = 'off';
@@ -82,7 +82,7 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
         .then(({ mountFlight, loadDrop }) => {
           if (stopped()) return null;
           stopLoading = loadDrop;
-          return mountFlight(el, stopped);
+          return mountFlight(el, controller.signal);
         })
         .then((h) => {
           if (!h) return;
@@ -99,7 +99,7 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
           window.__water = h as unknown as Window['__water'];
         })
         .catch((err) => {
-          if (cancelled) return;
+          if (stopped()) return;
           if (process.env.NODE_ENV !== 'production') console.warn(err);
           plain();
         });
@@ -107,7 +107,7 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
     media.addEventListener('change', sync);
     const idle = window.requestIdleCallback ? window.requestIdleCallback(sync, { timeout: 600 }) : window.setTimeout(sync, 60);
     return () => {
-      cancelled = true;
+      controller.abort();
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else window.clearTimeout(idle);
       media.removeEventListener('change', sync);
