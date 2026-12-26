@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { sourceOf, subscribe, type SubscribeDeps } from '@/lib/subscribe/core';
 import { createLimiter } from '@/lib/subscribe/limiter';
-import { EMAIL_MAX, isValidEmail, normalizeEmail, OUTCOMES, SAY } from '@/lib/subscribe/messages';
+import { EMAIL_MAX, isValidEmail, normalizeEmail, OUTCOMES, readOutcome, SAY } from '@/lib/subscribe/messages';
 
 /** A stand-in for the table: a set of addresses, as the unique constraint keeps them. */
 function table() {
@@ -38,6 +38,13 @@ describe('an address, checked', () => {
     expect(isValidEmail('a'.repeat(EMAIL_MAX - at.length) + at)).toBe(true);
     expect(isValidEmail('a'.repeat(EMAIL_MAX - at.length + 1) + at)).toBe(false);
   });
+});
+
+it('keeps the field for retry unless the signup response confirms success', async () => {
+  await expect(readOutcome(new Response('<title>Sign in</title>'))).resolves.toBe('failed');
+  await expect(readOutcome(Response.json({ ok: false, outcome: 'already' }))).resolves.toBe('failed');
+  await expect(readOutcome(Response.json({ ok: true, outcome: 'subscribed' }, { status: 500 }))).resolves.toBe('failed');
+  await expect(readOutcome(Response.json({ ok: true, outcome: 'subscribed' }))).resolves.toBe('subscribed');
 });
 
 describe('subscribing', () => {
