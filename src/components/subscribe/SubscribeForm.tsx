@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { haptic } from '@/lib/haptics';
-import { EMAIL_MAX, HONEYPOT, OUTCOMES, PROMISE, SAY, SENDING, isValidEmail, normalizeEmail, type Outcome, type Source } from '@/lib/subscribe/messages';
+import { EMAIL_MAX, HONEYPOT, PROMISE, SAY, SENDING, isValidEmail, normalizeEmail, readOutcome, type Outcome, type Source } from '@/lib/subscribe/messages';
 
 /**
  * The newsletter's field: one address, one button, one line that says what
@@ -18,8 +18,6 @@ import { EMAIL_MAX, HONEYPOT, OUTCOMES, PROMISE, SAY, SENDING, isValidEmail, nor
  */
 
 type Status = 'idle' | 'sending' | Outcome;
-
-const isOutcome = (v: unknown): v is Outcome => OUTCOMES.includes(v as Outcome);
 
 export function SubscribeForm({
   source,
@@ -90,10 +88,7 @@ export function SubscribeForm({
         body: JSON.stringify({ email: address, source, [HONEYPOT]: trap instanceof HTMLInputElement ? trap.value : '' }),
         signal: abort.signal,
       });
-      const body: unknown = await res.json().catch(() => null);
-      const said = body && typeof body === 'object' ? (body as { outcome?: unknown }).outcome : null;
-      // Once the answer is a yes the address is saved: a body that cannot be read must not turn that into an error.
-      answer = isOutcome(said) ? said : res.ok ? 'subscribed' : res.status === 429 ? 'limited' : 'failed';
+      answer = await readOutcome(res);
     } catch {
       answer = 'failed';
     } finally {

@@ -9,6 +9,18 @@ export type Outcome = 'subscribed' | 'already' | 'invalid' | 'limited' | 'failed
 
 export const OUTCOMES: readonly Outcome[] = ['subscribed', 'already', 'invalid', 'limited', 'failed'];
 
+/** What the form should tell the reader after a JSON signup. */
+export async function readOutcome(res: Response): Promise<Outcome> {
+  const body: unknown = await res.json().catch(() => null);
+  if (res.status === 429) return 'limited';
+  if (!body || typeof body !== 'object' || !('outcome' in body)) return 'failed';
+  const { outcome } = body;
+  if (res.status === 400 && outcome === 'invalid') return 'invalid';
+  // A redirect can end on an HTML page with status 200. Only a confirmed signup replaces the field.
+  if (res.status === 200 && 'ok' in body && body.ok === true && (outcome === 'subscribed' || outcome === 'already')) return outcome;
+  return 'failed';
+}
+
 /** Where a signup came from: the `source` column. */
 export type Source = 'home' | 'blog' | 'page';
 export const SOURCES: readonly Source[] = ['home', 'blog', 'page'];
