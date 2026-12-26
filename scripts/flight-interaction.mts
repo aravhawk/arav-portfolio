@@ -11,6 +11,19 @@ import { launchFlight } from './lib/flight-chromium.mts';
 const [url] = process.argv.slice(2);
 const browser = await launchFlight(true);
 try {
+  // The dam already has all three channels. Follow one full surge and
+  // check that switching profiles kept the original riverbed textures.
+  {
+    const page = await browser.newPage();
+    await page.goto(new URL('/work/cc-switch', url).href);
+    await page.waitForSelector('[data-band="on"] .band-canvas');
+    const bed = await page.evaluateHandle(() => window.__band.engine.bedA);
+    await page.getByRole('radio', { name: 'kimi' }).click();
+    await page.waitForFunction(() => window.__band.engine.surge[1] === 1);
+    assert.ok(await page.evaluate(original => window.__band.engine.bedA === original, bed), 'profile switch replaced the bed');
+    await page.close();
+  }
+
   for (const mobile of [false, true]) for (const colorScheme of ['light', 'dark']) {
     const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
     const page = await browser.newPage({ viewport, deviceScaleFactor: 2, colorScheme, hasTouch: mobile, isMobile: mobile });

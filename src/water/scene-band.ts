@@ -119,15 +119,6 @@ let calmOff = false;
 
 const smooth01 = (t: number) => t * t * (3 - 2 * t);
 
-async function carve(s: Shared, tribs: number[] | undefined, isDead: () => boolean) {
-  const { engine } = s;
-  const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const bed = await carveBed(engine, coarse, tribs);
-  if (isDead()) return false;
-  installBed(engine, bed, tribs);
-  return true;
-}
-
 /** The pose a scene is first seen from (its own first pose, or its station's composed frame). */
 function firstPose(scene: SceneId, aspect: number): Pose {
   const own = ownPoses(scene, aspect);
@@ -395,43 +386,31 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
   const alive = () => shared === s;
   picture('slab', opts.slab, engine, alive);
   picture('face', opts.face, engine, alive);
+
+  // Only a change in the tributary widths needs a new bed. Keep the key
+  // with the installed textures if the page leaves while the worker runs.
   const tribKey = (opts.tribs ?? []).join(',');
   let recarve = 0;
-  let carving = false;
-  const carveSoon = (wait: number) => {
-    window.clearTimeout(recarve);
-    const go = async () => {
-      if (!alive() || active !== a) return;
-      if (carving) {
-        recarve = window.setTimeout(go, 200);
-        return;
-      }
-      carving = true;
-      await carve(s, a.opts.tribs, () => !alive());
-      carving = false;
-    };
-    recarve = window.setTimeout(go, wait);
-  };
   if (tribKey && tribKey !== s.tribKey) {
-    s.tribKey = tribKey;
-    carveSoon(0);
+    recarve = window.setTimeout(async () => {
+      const coarse = window.matchMedia('(pointer: coarse)').matches;
+      const bed = await carveBed(engine, coarse, opts.tribs);
+      if (!alive() || active !== a) return;
+      installBed(engine, bed, opts.tribs);
+      s.tribKey = tribKey;
+    }, 0);
   }
 
-  // The switch on the cc-switch page: the chosen sluice opens at once, and the bed is carved again behind it.
+  // All three channels are already in the bed. As on the home page,
+  // the shader opens the selected sluice and draws the surge.
   const fork = host.parentElement?.querySelector<HTMLElement>('[data-bed^="feat:fork"]') ?? null;
   const onGate = () => {
-    const g = Math.min(2, Math.max(0, Number(fork?.dataset.active) || 0));
-    if (g === engine.gate) return;
-    engine.gate = g;
-    carveSoon(700);
+    engine.gate = Math.min(2, Math.max(0, Number(fork?.dataset.active) || 0));
   };
   const forkWatch = new MutationObserver(onGate);
   if (fork) forkWatch.observe(fork, { attributes: true, attributeFilter: ['data-active'] });
   // (A page without the switch sees the first sluice open, as the home page first shows it.)
-  if (!fork && engine.gate !== 0) {
-    engine.gate = 0;
-    carveSoon(0);
-  } else onGate();
+  onGate();
 
   a.clean = () => {
     window.clearTimeout(again);
