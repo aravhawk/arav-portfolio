@@ -321,7 +321,9 @@ export async function collectMergedPrs(context) {
       if (count !== null && !trusted) errors.push('merged PR search: GitHub returned incomplete results');
       if (count !== null && trusted) {
         upstream = count;
-        ledgerComplete = seen >= count;
+        // Only a full set of distinct, usable PRs can replace the snapshot.
+        // A skipped row or overlapping pages can still fill the raw item count.
+        ledgerComplete = seen === count && ledger.length === count;
       }
     })(),
     (async () => {

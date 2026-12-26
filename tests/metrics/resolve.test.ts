@@ -608,6 +608,18 @@ describe('contributions window', () => {
 });
 
 describe('merged PR ledger', () => {
+  it('keeps the known PR when a full search response lacks its merge date', async () => {
+    const world = makeWorld();
+    const items = world.upstreamItems.map(searchItem);
+    items[3].pull_request = { merged_at: null };
+    const { metrics } = await run(
+      worldHandler(world, (url) =>
+        url.includes('-user') ? { body: { total_count: world.upstream, items } } : null,
+      ),
+    );
+    expect(metrics.mergedPrs.ledger).toEqual(world.upstreamItems);
+  });
+
   it('replaces the ledger when the live one is complete, so a repo that left public search drops out', async () => {
     const world = makeWorld();
     world.upstream = 3;
