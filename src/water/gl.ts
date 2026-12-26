@@ -39,7 +39,7 @@ void main() {
  * viewport, bound to attribute 0 (drawing without attribute 0 enabled makes
  * some desktop drivers fall back to slow emulation).
  */
-export function bindTriangle(gl: GL): WebGLVertexArrayObject {
+export function bindTriangle(gl: GL) {
   const vao = gl.createVertexArray()!;
   gl.bindVertexArray(vao);
   const buf = gl.createBuffer();
@@ -47,7 +47,10 @@ export function bindTriangle(gl: GL): WebGLVertexArrayObject {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 2, 0, 0, 2]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  return vao;
+  return () => {
+    gl.deleteVertexArray(vao);
+    gl.deleteBuffer(buf);
+  };
 }
 
 export function compile(gl: GL, frag: string, name: string): Program {

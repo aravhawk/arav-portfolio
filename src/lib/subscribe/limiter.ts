@@ -45,13 +45,12 @@ export function createLimiter({ perMinute = 5, perDay = 30, maxTracked = 5000, s
       const day = (tries.get(key) ?? []).filter((t) => now - t < DAY);
       const minute = day.filter((t) => now - t < MINUTE);
       // Only a try that passes is counted: hammering after a refusal cannot grow the history or push the wait out.
-      if (day.length >= perDay) {
+      if (day.length >= perDay || minute.length >= perMinute) {
         tries.set(key, day);
-        return { ok: false, retryAfter: Math.max(1, Math.ceil((day[0] + DAY - now) / 1000)) };
-      }
-      if (minute.length >= perMinute) {
-        tries.set(key, day);
-        return { ok: false, retryAfter: Math.max(1, Math.ceil((minute[0] + MINUTE - now) / 1000)) };
+        // A retry needs a slot in both rolling windows.
+        const nextDay = day.length >= perDay ? day[0] + DAY : now;
+        const nextMinute = minute.length >= perMinute ? minute[0] + MINUTE : now;
+        return { ok: false, retryAfter: Math.max(1, Math.ceil((Math.max(nextDay, nextMinute) - now) / 1000)) };
       }
       day.push(now);
       tries.delete(key);
