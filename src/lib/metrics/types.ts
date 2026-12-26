@@ -83,6 +83,8 @@ export type MetricsSnapshot = {
   };
   npm: {
     retrievedAt: string;
+    /** Present only when the two counters were last confirmed at different times. */
+    asOf?: { allTime: string; lastMonth: string };
     source: string;
     endpoints: string[];
     allTime: number;
@@ -99,6 +101,7 @@ export type MetricsSnapshot = {
   };
   mergedPrs: {
     retrievedAt: string;
+    asOf?: { upstream: string; total: string };
     source: string;
     totalSource: string;
     endpoints: string[];
