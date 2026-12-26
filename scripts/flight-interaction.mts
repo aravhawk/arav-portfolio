@@ -14,13 +14,34 @@ try {
   // The dam already has all three channels. Follow one full surge and
   // check that switching profiles kept the original riverbed textures.
   {
-    const page = await browser.newPage();
+    // At 800px high the 82svh band ends on a whole scroll pixel.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.goto(new URL('/work/cc-switch', url).href);
     await page.waitForSelector('[data-band="on"] .band-canvas');
     const bed = await page.evaluateHandle(() => window.__band.engine.bedA);
     await page.getByRole('radio', { name: 'kimi' }).click();
     await page.waitForFunction(() => window.__band.engine.surge[1] === 1);
     assert.ok(await page.evaluate(original => window.__band.engine.bedA === original, bed), 'profile switch replaced the bed');
+
+    // Stop exactly at the viewport edge, then bring one pixel back into view.
+    const samples = await page.evaluate(async () => {
+      const band = document.querySelector('.band-view')!;
+      const engine = window.__band.engine;
+      const tick = () => new Promise(requestAnimationFrame);
+      const sample = async (pixels: number) => {
+        scrollBy(0, band.getBoundingClientRect().bottom - pixels);
+        await tick();
+        await tick();
+        engine.frameLog = [];
+        for (let i = 0; i < 10; i++) await tick();
+        return { bottom: band.getBoundingClientRect().bottom, frames: engine.frameLog.length };
+      };
+      return [await sample(0), await sample(1)];
+    });
+    console.log('band visibility', samples);
+    assert.deepEqual(samples[0], { bottom: 0, frames: 0 });
+    assert.equal(samples[1].bottom, 1);
+    assert.ok(samples[1].frames > 0, 'band did not resume');
     await page.close();
   }
 
