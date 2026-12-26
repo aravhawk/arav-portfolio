@@ -346,6 +346,11 @@ medians of three (`fluid-regression.mts`, `flight-benchmark.mts`).
 - **The picture at rest is unchanged**: 128 pinned pairs, least
   similarity 0.99998.
 - **The opening's JavaScript** is 3.7 kB heavier.
+- **With PostHog on**, replay included: the same, to within 60 ms of
+  every load time above. A 9 s scroll keeps 60 fps and takes 1.3 to 1.4 s
+  of the main thread (1.7 before, 1.0 with replay off). On a phone
+  profile the recorder's first snapshot is one 75 ms task, 0.3 s after
+  the picture is up. See `analytics.md`.
 
 ## Inner pages: the stills are pictures (K2, 2026-11-20)
 

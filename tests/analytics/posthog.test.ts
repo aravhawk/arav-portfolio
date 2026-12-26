@@ -57,20 +57,21 @@ describe('with a token and the host', () => {
     expect(setup.options.api_host.startsWith('/')).toBe(true);
     expect(setup.options.ui_host).toBe('https://us.posthog.com');
   });
-  it('reports page health without observing pointer traffic or recording scene mutations', () => {
+  it('uses the current defaults and the full client feature set', () => {
     expect(setup.options.defaults).toBe(POSTHOG_DEFAULTS);
     expect(POSTHOG_DEFAULTS).toBe('2026-08-30');
     expect(setup.options).toMatchObject({
       capture_pageview: 'history_change',
       capture_pageleave: true,
-      autocapture: false,
-      rageclick: false,
-      capture_dead_clicks: false,
+      autocapture: true,
+      rageclick: true,
+      capture_dead_clicks: true,
       capture_exceptions: true,
-      enable_heatmaps: false,
+      enable_heatmaps: true,
       capture_performance: { web_vitals: true },
-      disable_session_recording: true,
-      session_recording: { maskAllInputs: true },
+      disable_session_recording: false,
+      // (The scene's canvas stays out of the replay, and its events are not gzipped one by one.)
+      session_recording: { maskAllInputs: true, captureCanvas: { recordCanvas: false }, compress_events: false },
     });
   });
   it('trims the token', () => {

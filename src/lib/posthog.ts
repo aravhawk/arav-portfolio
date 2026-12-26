@@ -84,20 +84,25 @@ export function posthogConfig(env: PostHogEnv = buildEnv()) {
       // Pageviews on every App Router navigation come from `defaults` ('history_change'); said here so it is plain.
       capture_pageview: 'history_change',
       capture_pageleave: true,
-      // Explicit link and station events don't need a document-wide
-      // click recorder, heatmap or replay of the per-frame scene DOM.
-      autocapture: false,
-      rageclick: false,
-      capture_dead_clicks: false,
+      autocapture: true,
+      rageclick: true,
+      capture_dead_clicks: true,
       capture_performance: { web_vitals: true, network_timing: true },
       capture_exceptions: true,
-      enable_heatmaps: false,
-      disable_session_recording: true,
+      enable_heatmaps: true,
+      // Autocapture keeps the visible text of what was pressed (all of it public). It never reads a field's value.
+      mask_all_element_attributes: false,
+      mask_all_text: false,
+      disable_session_recording: false,
       session_recording: {
         // Every field is masked (the newsletter's address above all), and so is any text marked for it.
         maskAllInputs: true,
         maskTextSelector: '.ph-mask, [data-ph-mask]',
-        // The scene's canvas is not recorded (replay does not capture canvases unless asked).
+        // The scene's canvas is never read back, whatever the project's own replay settings ask for.
+        captureCanvas: { recordCanvas: false },
+        // A scroll writes to the page on every frame. Gzipping each of those events on its own was the recorder's largest
+        // cost; the request that carries them is compressed whole either way.
+        compress_events: false,
         recordCrossOriginIframes: false,
       },
     },
