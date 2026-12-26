@@ -34,24 +34,35 @@ M4 at a 3456 by 2234 output (one drained frame: see "how to measure"):
 - **The pace** (`src/water/pace.ts`). What a full frame costs at every
   quarter screen is a measured map (`src/water/cost-map.json`, ms per
   megapixel on the M4). How fast this device is against the M4 is
-  measured behind the still. `calibrate` times a short burst, then
-  checks again near the threshold for drawing every other frame.
-  Together these measurements determine the resolution in motion
-  and how often the scene is drawn at rest. The page
-  does not ask a GPU timer while it runs (see `pitfalls.md`). Only
-  missed frames on the move correct the measured speed.
+  read from real frames with one GPU timer query at a time, collected
+  frames later and never waited for (`sampleSpeed`): three at rest, then
+  up to 80 on the move. The low tenth of them is used (`lowTenth`),
+  because an idle GPU reads long. Nothing is timed behind the still. A browser without
+  the timer (WebKit, Firefox) starts as an M4. Everywhere, missed
+  frames on the move correct the speed.
+- **Travel is scroll, not the pointer.** Only a change in the scroll
+  position counts as travel. The pace, the labels and the water's hit
+  test all read the authored camera (`engine.authored`). The pointer's
+  small parallax is added for the rendered world alone, so a mouse
+  crossing a station cannot lower its resolution.
+  `scripts/fluid-regression.mts` holds this in Chromium and WebKit.
 - **A slower device** is given, in order: a lower resolution on the
   move (to the floor), leaner shading, the scene at half the rate
-  again at rest (30 a second), and only then a lower resolution at
-  rest (floor 0.8, a phone 0.6): a soft resting picture is the last
-  thing given up. The leaner shading saves little (0 to 2 percent the first
+  again at rest (30 a second). At rest the resolution is always the
+  screen's own. The leaner shading saves little (0 to 2 percent the first
   step, 7 the second), so in practice that tier is resolution.
 - **Programs.** The cost map uses the same five programs as a live
-  flight. Their first draws happen behind the still. No extra program
-  is needed when the camera settles. A theme change can link the other
-  set during travel. The first draw of each cold program waits for the
-  camera to settle and the preceding draw to finish. Keep the current
-  lighting until the route is ready. If the driver rejects a specialised
+  flight. Only the lake's is linked behind the still. The stations'
+  shader source is a chunk of its own, fetched once the picture is up
+  (`streamRoute`). Their programs then link in parallel and are each
+  drawn once, in one pixel with the frame's own uniforms, while the
+  reader rests. On a first visit each of those draws holds the page for
+  up to a second, so the entrance waits for them (`routeWarm`): the
+  picture stands still while nothing would be seen to stop. It waits 6 s
+  at most (`ENTER_WAIT`), and not for a reader who has set off. A reader who outruns that keeps the last complete frame
+  until the destination has linked. A theme change can link the other
+  set during travel. It needs only the programs now in view. Keep the
+  current lighting until those are ready. If the driver rejects a specialised
   program, retry its full set of subjects with a uniform for the light.
   A failed retry leaves the previous complete scene and its ink together.
   A failed initial load releases the plain page. `tests/water/cover.test.ts`
@@ -78,8 +89,8 @@ A station's own code runs only in its own piece of the frame
 pass; keep its per-pixel work inside its piece; prefer a few reads
 from small baked or tiling textures to procedural noise in the pixel;
 cost no more per frame than the median of the existing stations; and
-say what it adds to the wait behind the still (a subject adds 0.1 to
-0.4 s to the first draw of each broad variant that carries it:
+say what it adds to the first draw of each broad variant that carries
+it (0.1 to 0.4 s, now spent while the reader rests:
 `tests/water/cover.test.ts` holds the route to four programs with
 subjects, plus the ground, water and sky program).
 
@@ -314,6 +325,28 @@ Change log: 2026-11-18 first version (orchestrator). 2026-11-22 R2: the
 budget for the owner's 120 Hz display, the pace, the programs, the
 measuring scripts, where it stands.
 
+### With the water's own clock (2026-12-26)
+
+An M5 Pro, `3afa0f0` and the build after, production builds in turn,
+medians of three (`fluid-regression.mts`, `flight-benchmark.mts`).
+
+- **A pointer sweep at a resting page** (about 483 frames): read as
+  travel on 461 before, none after. Frames under full resolution in
+  WebKit: 117 by day and 343 by night, none after.
+- **A first visit**: the live picture at 1.3 s on a desktop (4.0) and
+  1.6 s on a phone profile (4.4). The entrance ends at 6.6 s (6.9),
+  because it waits for the route's programs. A reader who scrolls inside
+  that wait meets up to three held frames of 0.3 to 1.0 s; before, the
+  page did not scroll until 4.0 s.
+- **A returning visit**: 0.40 s on a desktop (0.46), 0.41 on a phone
+  profile (0.53).
+- **Texture memory at its peak**: 136 MiB on a desktop (172), 71 on a
+  phone profile (85). An inner page's bed is 14 to 24 MiB (70), and its
+  band is live in 0.23 to 0.35 s (0.85).
+- **The picture at rest is unchanged**: 128 pinned pairs, least
+  similarity 0.99998.
+- **The opening's JavaScript** is 3.7 kB heavier.
+
 ## Inner pages: the stills are pictures (K2, 2026-11-20)
 
 A scene band, a row of the work index and the way on at a page's foot
@@ -336,7 +369,7 @@ head, `FeatStill` in the index, `nextPic` for the way on. Rules:
   (`stills.ts`, `.band-still` in `pages.css`).
 - Everything else is `loading="lazy"`, one `img` for each theme with
   the other `display: none`, so only the one shown is fetched.
-- Stills ask for quality 90 (`images.qualities` in `next.config.ts`).
+- Stills ask for quality 85 (`images.qualities` in `next.config.ts`).
   At 75 the snow's grain is smoothed.
 - The live band's engine is not fetched until the page has presented
   its first frame and the band is within half a screen of the viewport

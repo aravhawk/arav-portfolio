@@ -56,16 +56,22 @@ async function runWorker<T>(worker: Worker, data: unknown, ready?: Promise<void>
  */
 type Carving = BedData & { inclusions?: Uint8Array };
 
-export async function carveBed(engine: FlightEngine, coarse: boolean, tribs?: number[], ready?: Promise<void>, signal?: AbortSignal): Promise<Carving> {
+export async function carveBed(engine: FlightEngine, coarse: boolean, tribs?: number[], ready?: Promise<void>, signal?: AbortSignal, bandY?: number): Promise<Carving> {
   const rows = Math.min(engine.maxTexture, coarse ? 4096 : 8192) - 8;
+  // (Coarser than this the banks lose their curves: a bilinear texel's straight facets show along the waterline.)
   const cells = (coarse ? 1.2e6 : 3.0e6) * (WORLD.h / 12400);
   const div = Math.max(3, WORLD.h / rows, Math.sqrt((WORLD.w * WORLD.h) / cells));
+  // Bands stay at one station. Keep the moving wave field, the full
+  // distance transform margin and the bank beyond the camera's aim.
+  const top = bandY === undefined ? 0 : Math.max(0, Math.floor((bandY - 2600) / div) * div);
+  const bottom = bandY === undefined ? WORLD.h : Math.min(WORLD.h, bandY + 6000);
+  const height = bottom - top;
   const counts = tribs?.length ? tribs : undefined;
   const gate = engine.gate;
   if (typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined') {
     try {
       const worker = new Worker(new URL('./bed.worker.ts', import.meta.url), { type: 'module' });
-      return await runWorker<Carving>(worker, { div, counts, gate, initial: !!ready }, ready, signal);
+      return await runWorker<Carving>(worker, { div, top, height, counts, gate, initial: !!ready }, ready, signal);
     } catch {
       // Some browsers expose OffscreenCanvas without a 2D worker context.
     }
@@ -73,7 +79,7 @@ export async function carveBed(engine: FlightEngine, coarse: boolean, tribs?: nu
 
   // A cancelled visit must not restart a worker's job on the main thread.
   signal?.throwIfAborted();
-  const painter = new BedPainter(WORLD.w, WORLD.h, div);
+  const painter = new BedPainter(WORLD.w, height, div, top);
   const tick = () => new Promise<void>((res) => setTimeout(res, 0));
   paintWorld(painter, counts, gate);
   await tick();

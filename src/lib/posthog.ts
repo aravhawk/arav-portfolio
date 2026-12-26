@@ -84,16 +84,15 @@ export function posthogConfig(env: PostHogEnv = buildEnv()) {
       // Pageviews on every App Router navigation come from `defaults` ('history_change'); said here so it is plain.
       capture_pageview: 'history_change',
       capture_pageleave: true,
-      autocapture: true,
-      rageclick: true,
-      capture_dead_clicks: true,
+      // Explicit link and station events don't need a document-wide
+      // click recorder, heatmap or replay of the per-frame scene DOM.
+      autocapture: false,
+      rageclick: false,
+      capture_dead_clicks: false,
       capture_performance: { web_vitals: true, network_timing: true },
       capture_exceptions: true,
-      enable_heatmaps: true,
-      // Autocapture keeps the visible text of what was pressed (all of it public). It never reads a field's value.
-      mask_all_element_attributes: false,
-      mask_all_text: false,
-      disable_session_recording: false,
+      enable_heatmaps: false,
+      disable_session_recording: true,
       session_recording: {
         // Every field is masked (the newsletter's address above all), and so is any text marked for it.
         maskAllInputs: true,

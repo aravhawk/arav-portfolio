@@ -13,10 +13,10 @@ export const LOAD_STEPS = [
   { id: 'fetch', says: 'Fetching the flight', ms: 120 },
   { id: 'shaders', says: 'Compiling shaders', ms: 330 },
   { id: 'bake', says: 'Baking snow and ranges', ms: 560 },
-  { id: 'build', says: 'Building the river', ms: 3000 },
+  { id: 'build', says: 'Building the lake', ms: 400 },
   { id: 'bed', says: 'Carving the riverbed', ms: 25 },
   { id: 'name', says: 'Cutting the name', ms: 40 },
-  { id: 'first', says: 'Drawing the first frame', ms: 160 },
+  { id: 'first', says: 'Drawing the first frame', ms: 60 },
 ] as const;
 
 export type LoadId = (typeof LOAD_STEPS)[number]['id'];
@@ -36,9 +36,8 @@ declare global {
 /**
  * Arm the sequence: self-contained, so it can be written into the page as text and run before the first paint.
  * `cold` is a first visit (the core is in the first paint); `warm` is a reader who has been here, whose wait is
- * about a second (the core stays out unless the wait turns out long: see flight.css). While either stands the
- * page is held at its top, where the picture will come up (`overflow` in flight.css; `prevent` for the smooth
- * scrolling in Runtime.tsx). If the flight's script never arrives, the page is let go.
+ * about a second (the core stays out unless the wait turns out long: see flight.css).
+ * The poster never captures scroll. The deadline still protects the plain page.
  */
 export function armLoad(key: string) {
   const d = document.documentElement;

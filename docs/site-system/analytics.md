@@ -31,11 +31,20 @@ matcher. Do not add a page or route at `/rime`.
 
 ## What is recorded
 
-From the SDK: pageviews on every App Router navigation, pageleave,
-autocapture, rage and dead clicks, heatmaps, web vitals, uncaught
-exceptions, session replay. Replay masks every field; mark any other text
-that should not be recorded with `data-ph-mask`. Errors an error boundary
-catches go through `reportError` (`src/app/error.tsx`).
+From the SDK: pageviews on every App Router navigation, pageleave, web
+vitals and uncaught exceptions. Errors an error boundary catches go
+through `reportError` (`src/app/error.tsx`).
+
+Session replay, heatmaps, autocapture, rage clicks and dead clicks are
+off. Each watches the whole document, and the home page writes
+attributes and transforms to its words on every frame of a scroll: a
+recorder would serialise all of it on the thread that draws the picture.
+The masking options stay set, so a sampled replay switched on later
+still hides every field and anything marked `data-ph-mask`.
+
+On the home page the SDK is not fetched until the live picture is up
+(`src/instrumentation-client.ts`), or the page has fallen back to its
+plain form, or 30 seconds have passed.
 
 The site's own events are typed in one place, `SiteEvents` in
 `src/lib/posthog.ts`, and sent with `track`:

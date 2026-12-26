@@ -87,7 +87,7 @@ export interface BandHandle {
 interface Shared {
   engine: FlightEngine;
   canvas: HTMLCanvasElement;
-  tribKey: string;
+  bedKey: string;
   off: () => void;
   dispose: () => void;
 }
@@ -97,6 +97,10 @@ interface Active {
   opts: BandOpts;
   visible: boolean;
   drawn: boolean;
+  left: number;
+  top: number;
+  resize: boolean;
+  measure(): void;
   w: number;
   h: number;
   dpr: number;
@@ -127,11 +131,13 @@ function firstPose(scene: SceneId, aspect: number): Pose {
 
 // Unlike the home flight, a band has no loading screen to time out a silent
 // worker. Bound the carving alone so slow shader builds can still finish.
-async function carveBandBed(engine: FlightEngine, coarse: boolean, tribs?: number[], ready?: Promise<void>) {
+const bedKey = (opts: BandOpts) => `${opts.scene}:${opts.tribs?.join(',') ?? ''}`;
+
+async function carveBandBed(engine: FlightEngine, coarse: boolean, opts: BandOpts, aspect: number, ready?: Promise<void>) {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 15000);
   try {
-    return await carveBed(engine, coarse, tribs, ready, controller.signal);
+    return await carveBed(engine, coarse, opts.tribs, ready, controller.signal, firstPose(opts.scene, aspect).pos[1]);
   } catch (err) {
     if (controller.signal.aborted) return null;
     throw err;
@@ -160,7 +166,7 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
       const pose0 = basisOf(firstPose(first.scene, aspect));
       engine.firstNeeds = engine.firstPieces(pose0, aspect, passNeeds(pose0, aspect, first.scene === 'lake' ? LAKE_ICE : NO_ICE, false));
       const ready = engine.prepare();
-      const [bed, programs] = await Promise.allSettled([carveBandBed(engine, coarse, first.tribs, ready), ready]);
+      const [bed, programs] = await Promise.allSettled([carveBandBed(engine, coarse, first, aspect, ready), ready]);
       if (programs.status === 'rejected') throw programs.reason;
       if (bed.status === 'rejected') throw bed.reason;
       // A timeout, like context loss, leaves the next route free to retry.
@@ -176,7 +182,7 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
       if (process.env.NODE_ENV !== 'production') console.warn(err);
       return null;
     }
-    const s: Shared = { engine, canvas, tribKey: (first.tribs ?? []).join(','), off: () => {}, dispose: () => {} };
+    const s: Shared = { engine, canvas, bedKey: bedKey(first), off: () => {}, dispose: () => {} };
     // The lake's sheet, with nothing cut in it: a field that is far from any letter everywhere.
     engine.iceRect = { x: NAME.x - 750, y: NAME.y - 300, w: 1500, h: 600 };
     engine.setIce({ sd: new Float32Array(64 * 64).fill(400), w: 64, h: 64, minSd: -1 });
@@ -199,14 +205,18 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
     let cam: Basis | null = null;
     const offWater = followWater(() => {
       if (!cam || !active?.visible || !active.drawn || mqStill.matches) return null;
-      const { left, top, width, height } = active.host.getBoundingClientRect();
-      return { cam, aspect: active.aspect, left, top, width, height };
+      const { left, top, w, h, aspect } = active;
+      return { cam: engine.authored ?? cam, aspect, left: left - scrollX, top: top - scrollY, width: w, height: h };
     }, freeboardAt, engine);
 
     const box: [number, number, number, number] = [0, 0, 0, 0];
     s.off = onFrame((now) => {
       const a = active;
       if (!a || !a.visible || a.w < 2) return;
+      if (a.resize || a.dpr !== window.devicePixelRatio) {
+        a.measure();
+        a.resize = false;
+      }
       let pose: Pose;
       const still = mqStill.matches;
       // A slow there-and-back between the two ends of the held frame.
@@ -257,6 +267,7 @@ function start(first: BandOpts, aspect: number): Promise<Shared | null> {
       });
       if (!a.drawn) {
         a.drawn = true;
+        engine.syncInk();
         a.host.setAttribute('data-band', 'on');
       }
     }, 10);
@@ -322,12 +333,29 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
   window.clearTimeout(killTimer);
   active?.clean();
   const { engine, canvas } = s;
+  const key = bedKey(opts);
+  if (s.bedKey !== key) {
+    // During navigation the new page keeps its own still until its
+    // slice is installed. Never project a previous station's bed.
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    const bed = await carveBandBed(engine, coarse, opts, host.clientWidth / Math.max(host.clientHeight, 1));
+    if (!bed || isCancelled() || shared !== s) {
+      if (!active && shared === s) scheduleKill();
+      return null;
+    }
+    installBed(engine, bed, opts.tribs);
+    s.bedKey = key;
+  }
 
   const a: Active = {
     host,
     opts,
     visible: true,
     drawn: false,
+    left: 0,
+    top: 0,
+    resize: false,
+    measure: () => measure(),
     w: 0,
     h: 0,
     dpr: 0,
@@ -342,8 +370,10 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
 
   /** Where the words really are: the union of their lines, in the frame (u, v from the foot). */
   const measureBox = () => {
-    if (!words || a.w < 2) return;
     const r = host.getBoundingClientRect();
+    a.left = r.left + scrollX;
+    a.top = r.top + scrollY;
+    if (!words || a.w < 2) return;
     let x0 = 1e9;
     let y0 = 1e9;
     let x1 = -1e9;
@@ -387,7 +417,7 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
   let resizeTimer = 0;
   const ro = new ResizeObserver(() => {
     window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(measure, 100);
+    resizeTimer = window.setTimeout(() => { a.resize = true; }, 100);
   });
   ro.observe(host);
   if (words) ro.observe(words);
@@ -405,20 +435,6 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
   picture('slab', opts.slab, engine, alive);
   picture('face', opts.face, engine, alive);
 
-  // Only a change in the tributary widths needs a new bed. Keep the key
-  // with the installed textures if the page leaves while the worker runs.
-  const tribKey = (opts.tribs ?? []).join(',');
-  let recarve = 0;
-  if (tribKey && tribKey !== s.tribKey) {
-    recarve = window.setTimeout(async () => {
-      const coarse = window.matchMedia('(pointer: coarse)').matches;
-      const bed = await carveBandBed(engine, coarse, opts.tribs);
-      if (!bed || !alive() || active !== a) return;
-      installBed(engine, bed, opts.tribs);
-      s.tribKey = tribKey;
-    }, 0);
-  }
-
   // All three channels are already in the bed. As on the home page,
   // the shader opens the selected sluice and draws the surge.
   const fork = host.parentElement?.querySelector<HTMLElement>('[data-bed^="feat:fork"]') ?? null;
@@ -433,11 +449,11 @@ export async function attachBand(host: HTMLElement, opts: BandOpts, isCancelled:
   a.clean = () => {
     window.clearTimeout(again);
     window.clearTimeout(resizeTimer);
-    window.clearTimeout(recarve);
     ro.disconnect();
     io.disconnect();
     forkWatch.disconnect();
     host.removeAttribute('data-band');
+    host.closest('.band')?.removeAttribute('data-scene-light');
     if (active === a) {
       engine.clearInput();
       active = null;
