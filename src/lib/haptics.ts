@@ -19,6 +19,7 @@ import { emit } from './signals';
 export type Haptic = 'light' | 'selection' | 'medium' | 'success' | 'error' | 'soft';
 
 const KEY = 'haptics';
+let pageChoice: boolean | undefined;
 let instance: WebHaptics | null = null;
 let loading: Promise<WebHaptics | null> | null = null;
 
@@ -33,6 +34,7 @@ export function hapticsAvailable(): boolean {
 
 export function hapticsEnabled(): boolean {
   if (typeof window === 'undefined') return false;
+  if (pageChoice !== undefined) return pageChoice;
   try {
     return localStorage.getItem(KEY) !== 'off';
   } catch {
@@ -43,8 +45,9 @@ export function hapticsEnabled(): boolean {
 export function setHapticsEnabled(on: boolean) {
   try {
     localStorage.setItem(KEY, on ? 'on' : 'off');
+    pageChoice = undefined;
   } catch {
-    /* private mode: the setting lasts for this page only */
+    pageChoice = on;
   }
   if (!on) instance?.cancel();
 }
@@ -101,5 +104,7 @@ export function haptic(kind: Haptic = 'light') {
     }
   };
   if (instance) fire(instance);
-  else void load().then(fire);
+  else void load().then((h) => {
+    if (allowed()) fire(h);
+  });
 }

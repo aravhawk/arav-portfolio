@@ -63,9 +63,9 @@ function fieldsOf(raw: string, json: boolean): Fields | null {
 
 export async function POST(request: Request) {
   const h = request.headers;
-  const type = (h.get('content-type') ?? '').toLowerCase();
-  const json = type.startsWith('application/json');
-  const plain = type.startsWith('application/x-www-form-urlencoded');
+  const type = (h.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
+  const json = type === 'application/json';
+  const plain = type === 'application/x-www-form-urlencoded';
 
   const answer = (outcome: Outcome, retryAfter?: number) => {
     const headers: Record<string, string> = { ...NO_STORE };

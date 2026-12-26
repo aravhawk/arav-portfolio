@@ -115,6 +115,7 @@ export class WaterEngine {
   readonly canvas: HTMLCanvasElement;
   /** Largest texture side this device allows. */
   readonly maxTexture: number;
+  private readonly freeTriangle: () => void;
   protected p: Record<string, Program> = {};
   protected detail!: Target;
   protected curv!: Target;
@@ -214,13 +215,13 @@ export class WaterEngine {
 
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
-    bindTriangle(gl);
 
-    // Validate all attachment formats before any shaders enter the
-    // driver's queue. No synchronous framebuffer checks between draws.
-    this.heat = new Swap(gl, 256, 192, this.scalar());
+    // Probe formats before keeping any resources. The heat pair checks
+    // the last format on its first target, before allocating the second.
     freeTarget(gl, makeTarget(gl, 1, 1, this.f16()));
     freeTarget(gl, makeTarget(gl, 1, 1, { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE }));
+    this.heat = new Swap(gl, 256, 192, this.scalar());
+    this.freeTriangle = bindTriangle(gl);
   }
 
   /**
@@ -688,6 +689,7 @@ export class WaterEngine {
 
   destroy() {
     const gl = this.gl;
+    this.freeTriangle();
     this.wave?.free(gl);
     this.heat.free(gl);
     for (const t of [this.waveOut, this.iceAt, this.bedA, this.bedB, this.iceTex, this.detail, this.grain, this.curv, this.snow]) freeTarget(gl, t);
