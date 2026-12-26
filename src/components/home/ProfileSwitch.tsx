@@ -8,8 +8,7 @@ const PROFILES = ['claude', 'kimi', 'ollama'];
 
 /**
  * cc-switch, as a thing you can do: pick a profile and the stream is
- * rerouted through that branch. The gates are real: the bed is re-carved
- * with the chosen branch open and the others dammed.
+ * rerouted through that branch. The chosen gate lifts and the others drop.
  */
 export function ProfileSwitch() {
   const [active, setActive] = useState(0);
