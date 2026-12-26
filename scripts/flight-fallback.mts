@@ -39,6 +39,10 @@ try {
       await page.waitForSelector('html[data-js]');
       assert.ok(await project.evaluate((a: HTMLElement) =>
         document.activeElement === a && a.getBoundingClientRect().top < innerHeight), stall);
+    } else {
+      // Let the driver's pending work settle after the renderer deadline.
+      await page.clock.runFor(1000);
+      assert.equal(page.workers().length, 0, 'stalled flight workers outlived the fallback');
     }
     await page.close();
   }

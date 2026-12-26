@@ -29,7 +29,7 @@ export const PLAIN_VIEW = 'print, (forced-colors: active)';
 declare global {
   interface Window {
     /** The inline poster script and the renderer share one deadline per visit. */
-    __flightWait?: { timer: number; expire: () => void; expired: boolean };
+    __flightWait?: { timer: number; expire: () => void; readonly expired: boolean; controller: AbortController };
   }
 }
 
@@ -50,12 +50,14 @@ export function armLoad(key: string) {
   }
   d.setAttribute('data-load', seen ? 'warm' : 'cold');
   window.clearTimeout(window.__flightWait?.timer);
+  const controller = new AbortController();
   const wait = {
     timer: 0,
-    expired: false,
+    controller,
+    get expired() { return controller.signal.aborted; },
     expire() {
       if (!d.hasAttribute('data-load')) return;
-      wait.expired = true;
+      controller.abort();
       d.dataset.flight = 'off';
       d.removeAttribute('data-load');
     },

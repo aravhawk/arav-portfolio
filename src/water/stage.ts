@@ -28,15 +28,22 @@ export interface StageHandle {
 /** One job per worker. Tearing down an OffscreenCanvas worker can
  * synchronously drain the GPU process. During startup, wait to release
  * it until the driver has finished the first draws. */
-async function runWorker<T>(worker: Worker, data: unknown, ready?: Promise<void>) {
+async function runWorker<T>(worker: Worker, data: unknown, ready?: Promise<void>, signal?: AbortSignal) {
+  let abort: (() => void) | undefined;
   try {
     return await new Promise<T>((resolve, reject) => {
+      if (signal) {
+        signal.throwIfAborted();
+        abort = () => reject(signal.reason);
+        signal.addEventListener('abort', abort, { once: true });
+      }
       worker.onmessage = (event: MessageEvent<T>) => resolve(event.data);
       worker.onerror = reject;
       worker.onmessageerror = reject;
       worker.postMessage(data);
     });
   } finally {
+    if (abort) signal?.removeEventListener('abort', abort);
     const release = () => worker.terminate();
     if (ready) void ready.then(release, release);
     else release();
@@ -49,7 +56,7 @@ async function runWorker<T>(worker: Worker, data: unknown, ready?: Promise<void>
  */
 type Carving = BedData & { inclusions?: Uint8Array };
 
-export async function carveBed(engine: FlightEngine, coarse: boolean, tribs?: number[], ready?: Promise<void>): Promise<Carving> {
+export async function carveBed(engine: FlightEngine, coarse: boolean, tribs?: number[], ready?: Promise<void>, signal?: AbortSignal): Promise<Carving> {
   const rows = Math.min(engine.maxTexture, coarse ? 4096 : 8192) - 8;
   const cells = (coarse ? 1.2e6 : 3.0e6) * (WORLD.h / 12400);
   const div = Math.max(3, WORLD.h / rows, Math.sqrt((WORLD.w * WORLD.h) / cells));
@@ -58,18 +65,20 @@ export async function carveBed(engine: FlightEngine, coarse: boolean, tribs?: nu
   if (typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined') {
     try {
       const worker = new Worker(new URL('./bed.worker.ts', import.meta.url), { type: 'module' });
-      return await runWorker<Carving>(worker, { div, counts, gate, initial: !!ready }, ready);
+      return await runWorker<Carving>(worker, { div, counts, gate, initial: !!ready }, ready, signal);
     } catch {
       // Some browsers expose OffscreenCanvas without a 2D worker context.
     }
   }
 
+  // A cancelled visit must not restart a worker's job on the main thread.
+  signal?.throwIfAborted();
   const painter = new BedPainter(WORLD.w, WORLD.h, div);
   const tick = () => new Promise<void>((res) => setTimeout(res, 0));
   paintWorld(painter, counts, gate);
   await tick();
   const r = painter.rasters();
-  const sd = await solveDistance({ alpha: r.mask, w: painter.w, h: painter.h, clamp: r.clampTexels, scale: painter.div });
+  const sd = await solveDistance({ alpha: r.mask, w: painter.w, h: painter.h, clamp: r.clampTexels, scale: painter.div }, signal);
   await tick();
   return { ...painter.assemble(sd.sd, r.flow), inclusions: ready ? (await import('./ice-inclusions')).inclusionPixels() : undefined };
 }
@@ -119,37 +128,41 @@ export async function prepareBoard(aspect: number, devW: number, max: number) {
 
 /** A browser without worker fonts can still do the transform on a
  * worker. Keep the source until it succeeds, in case workers are blocked. */
-async function solveDistance(job: DistanceMask) {
+async function solveDistance(job: DistanceMask, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   try {
     const worker = new Worker(new URL('./sdf.worker.ts', import.meta.url), { type: 'module' });
-    const result = await runWorker<ReturnType<typeof scaledDistance> | null>(worker, job);
+    const result = await runWorker<ReturnType<typeof scaledDistance> | null>(worker, job, undefined, signal);
     if (result) return result;
   } catch {
     // Use the same calculation on the page.
   }
+  signal?.throwIfAborted();
   return scaledDistance(job);
 }
 
 type Letters = { glyphs: ReturnType<typeof nameMask>['glyphs']; ice: IceInput };
 
-export async function prepareName(cut: NameCut, ready: Promise<void>): Promise<Letters> {
+export async function prepareName(cut: NameCut, ready: Promise<void>, signal: AbortSignal): Promise<Letters> {
   try {
     const font = workerFont('--f-orbiter');
     if (font) {
       const worker = new Worker(new URL('./sdf.worker.ts', import.meta.url), { type: 'module' });
-      const result = await runWorker<Letters | null>(worker, { font, cut } satisfies NameJob, ready);
+      const result = await runWorker<Letters | null>(worker, { font, cut } satisfies NameJob, ready, signal);
       if (result) return result;
     }
   } catch {
     // Use the document's fonts and canvas below.
   }
+  signal.throwIfAborted();
   const family = getComputedStyle(document.documentElement).getPropertyValue('--f-orbiter').trim() || getComputedStyle(document.body).fontFamily;
   try {
     await Promise.race([document.fonts.load(`${cut.weight} 100px ${family}`, 'ARAVJIN'), new Promise((r) => setTimeout(r, 1500))]);
   } catch {
     // The fallback face is drawn instead.
   }
+  signal.throwIfAborted();
   const { glyphs, mask } = nameMask(family, cut);
-  const { sd, min } = await solveDistance(mask);
+  const { sd, min } = await solveDistance(mask, signal);
   return { glyphs, ice: { sd, w: mask.w, h: mask.h, minSd: min } };
 }

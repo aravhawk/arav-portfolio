@@ -2187,7 +2187,8 @@ export interface FlightHandle {
  * Throws when WebGL2 or float targets are missing: the caller keeps the
  * plain page.
  */
-export async function mountFlight(root: HTMLElement, isCancelled: () => boolean = () => false): Promise<FlightHandle | null> {
+export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promise<FlightHandle | null> {
+  const isCancelled = () => signal.aborted;
   if (isCancelled()) return null;
   const html = document.documentElement;
   const canvas = document.createElement('canvas');
@@ -2213,7 +2214,11 @@ export async function mountFlight(root: HTMLElement, isCancelled: () => boolean 
       const ready = engine.prepare(isCancelled);
       // Let all owners finish before releasing the context, even if
       // the font, worker or driver failed first.
-      const [bed, letters, programs] = await Promise.allSettled([carveBed(engine, coarse, tribCounts, ready), prepareName(cut, ready), ready]);
+      const [bed, letters, programs] = await Promise.allSettled([
+        carveBed(engine, coarse, tribCounts, ready, signal),
+        prepareName(cut, ready, signal),
+        ready,
+      ]);
       if (isCancelled()) return null;
       if (programs.status === 'rejected') throw programs.reason;
       if (bed.status === 'rejected') throw bed.reason;
