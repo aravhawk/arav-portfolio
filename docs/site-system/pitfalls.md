@@ -66,8 +66,6 @@ Each of these cost time on this build.
   goes through `lightAt`.
 - **A helper stopped part way** loses its report even when its code
   is committed. Let a task reach its end.
-- **The file `_tmp_331_893442adcee2e4a63d7a6f1b4b38a471`** at the
-  root is tracked and empty on purpose. Do not delete it.
 - **Root `AGENTS.md` is tracked.** Do not delete it as a stray build
   output.
 - **Review the frames between the composed stops, not only the

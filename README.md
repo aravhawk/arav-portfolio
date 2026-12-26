@@ -95,3 +95,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and the
 
 [MIT](LICENSE). The bundled fonts keep their
 [SIL Open Font License 1.1](public/fonts/LICENSES).
+The source code is under MIT; original blog posts, writing, photos, and videos
+are All Rights Reserved.
