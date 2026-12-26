@@ -24,7 +24,8 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
   useLayoutEffect(() => {
     // (And the loading sequence, armed by that same script on a fresh load: here when the page is come to from another.)
     const media = window.matchMedia(PLAIN_VIEW);
-    if (!media.matches && document.documentElement.dataset.load === undefined && document.documentElement.dataset.picture === undefined) armLoad(LOAD_KEY);
+    const { load, picture } = document.documentElement.dataset;
+    if (!media.matches && !window.__flightWait?.expired && load === undefined && picture === undefined) armLoad(LOAD_KEY);
     const choose = () => {
       if (!media.matches) pickPoster(posters);
     };
@@ -47,6 +48,8 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
     if (!el) return;
     const media = window.matchMedia(PLAIN_VIEW);
     const html = document.documentElement;
+    // A late renderer must not replace the plain page under a reader's focus.
+    const stopped = () => cancelled || !!window.__flightWait?.expired;
     const plain = () => {
       stopLoading?.();
       html.dataset.flight = 'off';
@@ -73,17 +76,17 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
         handle.rebuild();
         return;
       }
-      if (started) return;
+      if (started || stopped()) return;
       started = true;
       import('@/water/flight')
         .then(({ mountFlight, loadDrop }) => {
-          if (cancelled) return null;
+          if (stopped()) return null;
           stopLoading = loadDrop;
-          return mountFlight(el, () => cancelled);
+          return mountFlight(el, stopped);
         })
         .then((h) => {
           if (!h) return;
-          if (cancelled) {
+          if (stopped()) {
             h.destroy();
             return;
           }
@@ -109,6 +112,8 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
       else window.clearTimeout(idle);
       media.removeEventListener('change', sync);
       if (!handle) stopLoading?.();
+      window.clearTimeout(window.__flightWait?.timer);
+      delete window.__flightWait;
       dispose();
       delete html.dataset.flight;
       html.removeAttribute('data-load');
