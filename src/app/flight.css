@@ -211,12 +211,21 @@ html[data-hero-words] .fl-hero-words .fl-rise > .fl-rise-in {
 
    Both are shown by `data-load`, which only the page's first script sets: `cold` is in the first paint; `warm` (a
    reader who has been here, whose wait is about a second) has no grade ever, and the readout only if the wait runs
-   long; `over` is the hand-off. While it stands the page is held at its top, where the picture comes up. Opacity and
+   long; `over` is the hand-off. Scrolling stays available while loading. Opacity and
    transform only, set in steps: while the driver builds a program no frame is shown, so nothing here moves between
    reports. No layout of the words depends on it. */
-html:is([data-load='cold'], [data-load='warm']) {
-  overflow: hidden;
-  scrollbar-gutter: stable;
+/* Before the frame loop owns visibility, a reader can already scroll
+   through the sections. Keep each block in its own screen, not pinned
+   over the next one, and give it the page's opaque reading surface. */
+html[data-load]:not([data-flight]) .fl-sec:not(.fl-hero) .fl-pin {
+  position: relative;
+  top: 25svh;
+  background: var(--land);
+}
+html[data-load]:not([data-flight]) .fl-sec:not(.fl-hero) :is(.fl-words, .fl-words [data-at], .fl-rise-in) {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
 }
 html:is([data-load='cold'], [data-load='over']) .flight-root > .fl-poster::after {
   content: '';

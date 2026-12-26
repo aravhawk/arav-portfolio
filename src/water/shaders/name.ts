@@ -338,7 +338,8 @@ vec3 nameIce(vec3 col, vec3 dir, float tG, float onIce, float tWall) {
       if (uNameM.z <= 0.5 || tG >= 1e8 || dir.z >= -0.0006 || onIce >= 1.0 || tWall < 1e8) continue;
       traveled = (uCamPos.z + gFree)/-dir.z;
       origin += dir*traveled;
-      vec2 slope = textureLod(uWave,simUv(origin.xy),0.0).zw*2.2
+      vec2 suv = simUv(origin.xy);
+      vec2 slope = textureLod(uWave,suv,0.0).zw*(2.2*simWeight(suv))
         + (textureLod(uGrain,origin.xy/96.0+vec2(0.011,0.007)*uTime,0.0).gb-0.5)*0.07;
       ray = normalize(mix(dir,refract(dir,normalize(vec3(-slope,1.0)),0.752),0.55));
     } else if (path == 2) {
@@ -559,7 +560,8 @@ vec3 nameField(vec3 col, vec2 p, vec3 dir, float foot, float onIce, float onWate
   float film = (1.0 - smoothstep(uNameP.x * 3.0, uNameP.x * 8.0, fd)) * onIce;
   if (film > 0.0 || onWater > 0.0) {
     // (The waves the pointer and the melt make in it, and at the feet its own: the air moves it a little, always.)
-    slope = textureLod(uWave, simUv(mix(pw, p, onIce)), 0.0).zw * 1.1 * max(film, onWater);
+    vec2 suv = simUv(mix(pw, p, onIce));
+    slope = textureLod(uWave, suv, 0.0).zw * (1.1 * simWeight(suv)) * max(film, onWater);
     slope += ((textureLod(uGrain, p / 96.0 + vec2(0.011, 0.007) * uTime, 0.0).gb - 0.5) * 0.05 + (textureLod(uGrain, p / 41.0 - vec2(0.017, 0.009) * uTime + 0.4, 0.0).gb - 0.5) * 0.03) * max(pond, onWater);
   }
   vec2 tilt = vec2(0.0);

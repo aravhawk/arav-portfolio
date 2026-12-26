@@ -15,6 +15,15 @@ import type { BedData } from './bed';
 import { type GL, type Program, type Target, Swap, bindTex, bindTriangle, compile, drawTo, freeTarget, makeTarget, makeTexture } from './gl';
 import { BED_A, BED_B, DETAIL, DETAIL_CURV, GRAIN, ICE_AT, SD_BLUR, SNOW, WAVE, WAVE_GRAD } from './shaders/sim';
 
+/** Only the first substep spends the frame's impulse. Project the
+ * smoothed velocity onto this segment, not the previous stroke. */
+export function strokeForce(dx: number, dy: number, vx: number, vy: number, dt: number) {
+  const length = Math.hypot(dx, dy);
+  const speed = length ? Math.max(0, Math.min(900, (vx * dx + vy * dy) / length)) : 0;
+  const push = speed > 12 ? (0.25 + 0.75 * Math.min(speed / 700, 1)) * 0.22 * dt * 60 : 0;
+  return { push, speed };
+}
+
 export interface Palette {
   land: [number, number, number];
   bed: [number, number, number];
@@ -123,7 +132,7 @@ export class WaterEngine {
   protected snow!: Target;
   protected bedA: Target | null = null;
   protected bedB: Target | null = null;
-  protected bedMeta = { w: 1, h: 1, div: 4 };
+  protected bedMeta = { w: 1, h: 1, div: 4, top: 0 };
   protected iceTex: Target | null = null;
   protected iceMeta: Pick<IceInput, 'minSd'> | null = null;
   /** The plates' box in the lake: centre x, y and half size relative to iceRect. */
@@ -323,7 +332,7 @@ export class WaterEngine {
     bindTex(gl, 0, flowTex, this.p.bedB.u.uRaw);
     drawTo(gl, this.bedB);
     gl.deleteTexture(flowTex);
-    this.bedMeta = { w: bed.w, h: bed.h, div: bed.div };
+    this.bedMeta = { w: bed.w, h: bed.h, div: bed.div, top: bed.top };
     this.iceAtKey = '';
     this.dirty = true;
   }
@@ -419,6 +428,8 @@ export class WaterEngine {
     this.wave?.free(gl);
     freeTarget(gl, this.waveOut);
     freeTarget(gl, this.iceAt);
+    // The solver uses exact texelFetch for height/velocity. Only the
+    // stream backtrace and the final shading pass use interpolation.
     const o = { ...this.f16(), filter: gl.LINEAR };
     this.iceAt = makeTarget(gl, w, h, { ...this.scalar(), filter: gl.NEAREST });
     this.iceAtKey = '';
@@ -559,24 +570,24 @@ export class WaterEngine {
 
     // Pointer segment and speed.
     const p = this.ptr;
-    let speed = 0;
     if (p.active && p.fresh) {
       const elapsed = Math.max(1 / 240, dt);
       const vx = (p.x - p.px) / elapsed;
       const vy = (p.y - p.py) / elapsed;
-      p.vx += (vx - p.vx) * 0.5;
-      p.vy += (vy - p.vy) * 0.5;
-      speed = Math.hypot(p.vx, p.vy);
+      const blend = 1 - 0.5 ** (elapsed * 60);
+      p.vx += (vx - p.vx) * blend;
+      p.vy += (vy - p.vy) * blend;
     } else {
-      p.vx *= 0.8;
-      p.vy *= 0.8;
+      const decay = 0.8 ** (dt * 60);
+      p.vx *= decay;
+      p.vy *= decay;
     }
-    const moving = p.active && p.fresh && speed > 12;
+    const force = p.active && p.fresh ? strokeForce(p.x - p.px, p.y - p.py, p.vx, p.vy, dt) : null;
     const seg = [p.px, p.py, p.x, p.y];
 
     const common = (prog: Program, unit: number) => {
       gl.uniform4fv(prog.u.uSim, sim);
-      gl.uniform2f(prog.u.uBedSize, bed.w, bed.h);
+      gl.uniform3f(prog.u.uBedSize, bed.w, bed.h, bed.top);
       gl.uniform1f(prog.u.uBedDiv, bed.div);
       bindTex(gl, unit, this.bedA!.tex, prog.u.uBedA);
       bindTex(gl, unit + 1, this.bedB!.tex, prog.u.uBedB);
@@ -621,8 +632,7 @@ export class WaterEngine {
     common(w, 1);
     gl.uniform1f(w.u.uDt, sub);
     gl.uniform4fv(w.u.uPtr, seg);
-    const limit = 900 / Math.max(900, speed);
-    gl.uniform2f(w.u.uPtrVel, p.vx * limit, p.vy * limit);
+    gl.uniform1f(w.u.uStrokeSpeed, force?.speed ?? 0);
     gl.uniform1f(w.u.uFlowSpeed, FLOW_SPEED);
     gl.uniform4fv(w.u.uIce, ice.rect);
     gl.uniform4fv(w.u.uLake, ice.lake);
@@ -634,7 +644,8 @@ export class WaterEngine {
       bindTex(gl, 0, this.wave!.read.tex, w.u.uWave);
       gl.uniform2f(w.u.uShift, 0, i === 0 ? shift : 0);
       gl.uniform1f(w.u.uTime, this.time + i * sub);
-      gl.uniform2f(w.u.uPtrForce, moving ? (0.25 + 0.75 * Math.min(speed / 700, 1)) * 0.22 : 0, this.ptrRadius);
+      gl.uniform1f(w.u.uFrameDt, i === 0 ? dt : 0);
+      gl.uniform2f(w.u.uPtrForce, i === 0 && force ? force.push : 0, this.ptrRadius);
       const d = this.drop;
       gl.uniform4f(w.u.uDrop, d.x, d.y, d.r, i === 0 ? d.s : 0);
       drawTo(gl, this.wave!.write);

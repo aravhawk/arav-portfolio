@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { whenCalm } from '@/lib/calm';
 import { onFrame } from '@/lib/frame';
 import { primeHaptics } from '@/lib/haptics';
@@ -28,8 +28,7 @@ export function Runtime() {
       const { default: Lenis } = await import('lenis');
       // Preferences can change, or another start can finish, during the import.
       if (cancelled || !fine.matches || reduced.matches || lenis) return;
-      // (While the home page's loading sequence holds the page at its top, a wheel is not gathered up to be spent later.)
-      lenis = new Lenis({ autoRaf: false, lerp: 0.115, wheelMultiplier: 1, anchors: true, prevent: () => /^(cold|warm)$/.test(document.documentElement.dataset.load ?? '') });
+      lenis = new Lenis({ autoRaf: false, lerp: 0.18, wheelMultiplier: 1, anchors: true });
       off = onFrame((now) => lenis?.raf(now), 0);
     };
     const stop = () => {
@@ -165,5 +164,46 @@ export function Runtime() {
     return () => window.removeEventListener('pointerdown', prime);
   }, []);
 
+  return <LinkPrefetch pathname={pathname} />;
+}
+
+/** The site's own pages: not a file (the feed), nor another site. */
+const OWN = 'a[href^="/"]:not([href*="."])';
+
+/** A single observer for visible links after paint, plus immediate
+ * intent prefetch even before the first idle callback. */
+function LinkPrefetch({ pathname }: { pathname: string }) {
+  const router = useRouter();
+  useEffect(() => {
+    const seen = new Set<string>();
+    const prefetch = (link: Element) => {
+      const href = link.getAttribute('href');
+      if (!href?.startsWith('/') || href.startsWith('//') || seen.has(href)) return;
+      seen.add(href);
+      router.prefetch(href, { onInvalidate: () => seen.delete(href) });
+    };
+    const intent = (e: Event) => {
+      const link = e.target instanceof Element && e.target.closest(OWN);
+      if (link) prefetch(link);
+    };
+    let observer: IntersectionObserver | undefined;
+    const cancel = whenCalm(() => {
+      if (typeof IntersectionObserver !== 'function') return;
+      observer = new IntersectionObserver(entries => {
+        for (const entry of entries) if (entry.isIntersecting) {
+          observer?.unobserve(entry.target);
+          prefetch(entry.target);
+        }
+      });
+      document.querySelectorAll(`${OWN}:not([data-ahead])`).forEach(link => observer?.observe(link));
+    });
+    const events = ['pointerover', 'touchstart', 'focusin'];
+    for (const type of events) document.addEventListener(type, intent, { passive: true });
+    return () => {
+      cancel();
+      observer?.disconnect();
+      for (const type of events) document.removeEventListener(type, intent);
+    };
+  }, [pathname, router]);
   return null;
 }

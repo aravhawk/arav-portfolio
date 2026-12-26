@@ -37,6 +37,8 @@ export interface BedData {
   h: number;
   /** CSS px per texel */
   div: number;
+  /** World y of row zero, including the guard band for distance and flow. */
+  top: number;
   /** signed distance in CSS px, negative in water */
   sd: Float32Array;
   /** RGBA8: R,G signed flow (128 centred), B agitation, A 255 */
@@ -62,7 +64,7 @@ export class BedPainter {
   private mask: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   private flow: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-  constructor(docW: number, docH: number, div: number) {
+  constructor(docW: number, docH: number, div: number, readonly top = 0) {
     this.div = div;
     this.docW = docW;
     this.docH = docH;
@@ -83,6 +85,8 @@ export class BedPainter {
     this.mask.fillRect(0, 0, docW, docH);
     this.flow.fillStyle = 'rgb(128,128,0)';
     this.flow.fillRect(0, 0, docW, docH);
+    this.mask.translate(0, -top);
+    this.flow.translate(0, -top);
     this.mask.lineCap = this.flow.lineCap = 'round';
     this.mask.lineJoin = this.flow.lineJoin = 'round';
   }
@@ -189,7 +193,7 @@ export class BedPainter {
 
   /** Assemble the bed once the signed distance (CSS px) has been computed. */
   assemble(sd: Float32Array, flow: Uint8ClampedArray): BedData {
-    return { w: this.w, h: this.h, div: this.div, sd, flow, docW: this.docW, docH: this.docH };
+    return { w: this.w, h: this.h, top: this.top, div: this.div, sd, flow, docW: this.docW, docH: this.docH };
   }
 }
 

@@ -98,7 +98,11 @@ export function posthogConfig(env: PostHogEnv = buildEnv()) {
         // Every field is masked (the newsletter's address above all), and so is any text marked for it.
         maskAllInputs: true,
         maskTextSelector: '.ph-mask, [data-ph-mask]',
-        // The scene's canvas is not recorded (replay does not capture canvases unless asked).
+        // The scene's canvas is never read back, whatever the project's own replay settings ask for.
+        captureCanvas: { recordCanvas: false },
+        // A scroll writes to the page on every frame. Gzipping each of those events on its own was the recorder's largest
+        // cost; the request that carries them is compressed whole either way.
+        compress_events: false,
         recordCrossOriginIframes: false,
       },
     },

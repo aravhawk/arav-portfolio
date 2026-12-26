@@ -79,9 +79,15 @@ export function compileBegin(gl: GL, frag: string, name: string): Pending {
   return { prog, vs, fs, name };
 }
 
+const parallel = new WeakMap<GL, KHR_parallel_shader_compile | null>();
+
 /** Whether the driver has finished with it (always true where it cannot be asked). */
 export function compileDone(gl: GL, p: Pending): boolean {
-  const ext = gl.getExtension('KHR_parallel_shader_compile');
+  let ext = parallel.get(gl);
+  if (ext === undefined) {
+    ext = gl.getExtension('KHR_parallel_shader_compile');
+    parallel.set(gl, ext);
+  }
   return !ext || (gl.getProgramParameter(p.prog, ext.COMPLETION_STATUS_KHR) as boolean);
 }
 

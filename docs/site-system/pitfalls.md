@@ -12,7 +12,10 @@ Each of these cost time on this build.
   read 12.5 ms from a timer query on a running page. A governor that
   trusts it lowers the resolution for nothing. Time a frame with the
   queue drained (`scripts/flight-frame-cost.mts`), and let the running
-  page work its pace out from the measured map (`pace.ts`).
+  page work its pace out from the measured map (`pace.ts`). The page
+  reads the timer only for the device's speed, and takes the low tenth
+  of many readings on the move: three frames at rest read 0.51 to 0.97
+  on an M5 Pro whose drained frames say 0.41 to 0.54.
 - **One program that carries every subject is not a fallback.** It
   costs 70 to 100 ms a frame, ten times a stretch's own variant.
   Carrying the lake's ice or the block where they are not seen is what
@@ -138,9 +141,28 @@ Each of these cost time on this build.
   spinner, a shimmer or a pulse would be seen to stick.
 - **Smooth scrolling gathers a wheel it cannot spend.** With the page
   held (`overflow: hidden`), Lenis still added each wheel to its target
-  and spent it all when the page was let go. Its `prevent` is given the
-  hold (`Runtime.tsx`). An attribute on `<html>` does not do it: Lenis
-  looks only below its root.
+  and spent it all when the page was let go. Nothing holds the page now:
+  it scrolls from the first paint. If a hold returns, give it to Lenis's
+  `prevent`; an attribute on `<html>` does not do it.
+- **A camera the pointer moves must not reach anything that measures.**
+  Fed to the pace, it read a mouse sweep as travel and dropped the
+  resolution. Fed to the labels, a link slid from under the cursor. Fed
+  to the hit test, each contact moved the next. Those three read
+  `engine.authored`.
+- **A pointer's force belongs to the frame, not the substep.** Applied
+  on every substep, the same stroke pushed three times as hard at 40 Hz
+  as at 120. `strokeForce` spends it once, scaled by time.
+- **A ray near the horizon lands a million units away.** Its ripple was
+  a streak across the world. `waterHit` caps distance, reach and
+  stretch.
+- **A coarser bed straightens the banks.** At 6 units a texel instead of
+  3.3 the river's grid takes a third of the memory, and the waterline
+  shows facets at rest. Only a pinned picture comparison caught it
+  (`flight-picture.mts compare`): run it after any change to the bed,
+  even one that is meant to be invisible.
+- **WebKit's test window is throttled when nobody is looking.** Headed,
+  `flight-webkit.mts` read 120 frames over 50 ms on two builds alike,
+  from 25 s in. Compare the two builds in turn before believing it.
 - **A state drawn from `<html>` is right at the first paint; a state
   React writes is right after hydration.** The theme switch and the
   sound control are drawn by CSS from `data-theme` and `data-sound`,

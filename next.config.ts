@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
   },
   /* Pictures are served as AVIF where the browser takes it, WebP otherwise. The scenes' stills ask for the higher
      quality (still-pictures.tsx): at the default their snow and ice lose their grain. */
-  images: { formats: ['image/avif', 'image/webp'], qualities: [75, 90] },
+  images: { formats: ['image/avif', 'image/webp'], qualities: [75, 85, 90] },
   /* PostHog's API ends some paths in a slash; a redirect would break them. */
   skipTrailingSlashRedirect: true,
   async redirects() {

@@ -64,11 +64,14 @@ describe('with a token and the host', () => {
       capture_pageview: 'history_change',
       capture_pageleave: true,
       autocapture: true,
+      rageclick: true,
+      capture_dead_clicks: true,
       capture_exceptions: true,
       enable_heatmaps: true,
       capture_performance: { web_vitals: true },
       disable_session_recording: false,
-      session_recording: { maskAllInputs: true },
+      // (The scene's canvas stays out of the replay, and its events are not gzipped one by one.)
+      session_recording: { maskAllInputs: true, captureCanvas: { recordCanvas: false }, compress_events: false },
     });
   });
   it('trims the token', () => {

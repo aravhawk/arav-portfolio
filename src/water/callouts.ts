@@ -147,14 +147,12 @@ export function makeCallouts(): Callouts {
       }
       if (loose) {
         if (!on) continue;
-        if (!c.w) measure();
         const list = lists.get(c.group!) ?? [];
         list.push(c);
         lists.set(c.group!, list);
         continue;
       }
       if (!front) continue;
-      if (!c.w) measure();
       placed.push({ c, x, y });
       if (on) shown++;
     }

@@ -33,14 +33,14 @@ out vec4 o;
 /** World position (CSS px) of a simulation texel centre. */
 const SIM_COMMON = `
 uniform vec4 uSim;      // x: world y of row 0 edge, y: texel size px, z: sim w, w: sim h
-uniform vec2 uBedSize;  // bed texture size in texels
+uniform vec3 uBedSize;  // size in texels, world y of row zero
 uniform float uBedDiv;  // CSS px per bed texel
 uniform sampler2D uBedA;
 uniform sampler2D uBedB;
 vec2 simWorld(vec2 uv) {
   return vec2(uv.x * uSim.z * uSim.y, uSim.x + uv.y * uSim.w * uSim.y);
 }
-vec2 bedUv(vec2 world) { return world / (uBedSize * uBedDiv); }
+vec2 bedUv(vec2 world) { return (world - vec2(0.0, uBedSize.z)) / (uBedSize.xy * uBedDiv); }
 float bedSd(vec2 world) { return texture(uBedA, bedUv(world)).r; }
 vec3 bedFlow(vec2 world) {
   vec3 f = texture(uBedB, bedUv(world)).rgb;
@@ -164,7 +164,8 @@ uniform vec2 uShift;        // whole texels the window moved since the last step
 uniform float uDt;
 uniform float uTime;
 uniform float uFlowSpeed;
-uniform vec2 uPtrVel;
+uniform float uStrokeSpeed;
+uniform float uFrameDt;     // zero on the remaining wave substeps
 uniform vec4 uPtr;          // pointer segment: prev.xy -> cur.xy in world px
 uniform vec2 uPtrForce;     // x: strength (speed based), y: radius px
 uniform vec4 uDrop;         // x,y world, z radius, w strength (one discrete splash)
@@ -204,10 +205,14 @@ void main() {
   float sr = bedSd(world + vec2(dx, 0.0));
   float su = bedSd(world + vec2(0.0, -dx));
   float sdn = bedSd(world + vec2(0.0, dx));
-  float hl = sl > 0.0 ? h : fetchWave(q + ivec2(-1, 0), sz).r;
-  float hr = sr > 0.0 ? h : fetchWave(q + ivec2(1, 0), sz).r;
-  float hu = su > 0.0 ? h : fetchWave(q + ivec2(0, -1), sz).r;
-  float hd = sdn > 0.0 ? h : fetchWave(q + ivec2(0, 1), sz).r;
+  vec2 left = fetchWave(q + ivec2(-1, 0), sz).rb;
+  vec2 right = fetchWave(q + ivec2(1, 0), sz).rb;
+  vec2 up = fetchWave(q + ivec2(0, -1), sz).rb;
+  vec2 down = fetchWave(q + ivec2(0, 1), sz).rb;
+  float hl = sl > 0.0 ? h : left.x;
+  float hr = sr > 0.0 ? h : right.x;
+  float hu = su > 0.0 ? h : up.x;
+  float hd = sdn > 0.0 ? h : down.x;
 
   float lap = hl + hr + hu + hd - 4.0 * h;
   // Shallow water is slower: waves bend toward the banks as they arrive.
@@ -226,9 +231,18 @@ void main() {
   // carries it downstream. A constant value along a bank keeps flow
   // parallel to the shore. Newly exposed cells start at rest.
   vec3 fl = bedFlow(world);
-  vec2 src = (vec2(q) + 0.5 - fl.xy * (uFlowSpeed * uDt / dx)) / vec2(sz);
-  float stream = textureLod(uWave, src, 0.0).b * exp(-uDt * 1.2);
-  if (any(lessThan(src, vec2(0.0))) || any(greaterThan(src, vec2(1.0)))) stream = 0.0;
+  float stream = c.b;
+  if (uFrameDt > 0.0) {
+    vec2 curl = vec2(down.y - up.y, left.y - right.y) * (0.5 / dx);
+    vec2 delta = (fl.xy * uFlowSpeed + curl * 0.45) * uFrameDt;
+    vec2 src = (vec2(q) + 0.5 - delta / dx) / vec2(sz);
+    // Alpha marks wet cells. Reject a bilinear footprint crossing a
+    // bank, even when the centre of the backtrace is still in water.
+    vec2 from = textureLod(uWave, src, 0.0).ba;
+    if (from.y >= 0.999 && bedSd(world - delta) <= 0.0) stream = from.x;
+    if (any(lessThan(src, vec2(0.0))) || any(greaterThan(src, vec2(1.0)))) stream = 0.0;
+    stream *= exp(-uFrameDt * 1.2);
+  }
 
   // Pointer: a finger pushed through water leaves a trough along its path.
   // The pointer is a body moving through the water: it pushes water out
@@ -236,14 +250,17 @@ void main() {
   if (uPtrForce.x > 0.0) {
     float d = segDist(world, uPtr.xy, uPtr.zw);
     float g = exp(-d * d / (uPtrForce.y * uPtrForce.y));
-    vec2 back = uPtr.xy - normalize(uPtr.zw - uPtr.xy + 1e-4) * uPtrForce.y * 1.6;
+    vec2 tangent = normalize(uPtr.zw - uPtr.xy);
+    vec2 back = uPtr.xy - tangent * uPtrForce.y * 1.6;
     float dbk = length(world - back);
     float gb = exp(-dbk * dbk / (uPtrForce.y * uPtrForce.y * 1.8));
     h += uPtrForce.x * (gb * 0.7 - g);
     // An antisymmetric pair of lobes pushes along the stroke at its
     // centre and curls back along its flanks.
-    float drive = dot(world - uPtr.zw, vec2(-uPtrVel.y, uPtrVel.x));
-    stream += drive * exp(-d * d / 484.0) * (1.0 - exp(-uDt * 40.0));
+    float across = dot(world - uPtr.zw, vec2(-tangent.y, tangent.x));
+    float drive = across * min(uStrokeSpeed, 900.0 / uPtrForce.y);
+    // Relax toward a bounded dipole instead of accumulating a plateau.
+    stream = mix(stream, 400.0 * tanh(drive / 400.0), g * (1.0 - exp(-uFrameDt * 40.0)));
   }
   // One discrete splash (a tap, a gate closing).
   if (uDrop.w != 0.0) {
@@ -280,9 +297,9 @@ void main() {
   float edgeFade = smoothstep(0.0, 6.0, float(p.y)) * smoothstep(0.0, 6.0, float(sz.y - 1 - p.y));
   h *= mix(0.9, 1.0, edgeFade);
   v *= mix(0.9, 1.0, edgeFade);
-  stream *= edgeFade * smoothstep(0.0, 6.0, -sd);
+  if (uFrameDt > 0.0) stream *= edgeFade * smoothstep(0.0, 3.0 * dx, -sd);
   // Whatever is thrown at it, the surface stays bounded.
-  o = vec4(clamp(h, -1.5, 1.5), clamp(v, -0.75, 0.75), clamp(stream, -4800.0, 4800.0), 0.0);
+  o = vec4(clamp(h, -1.5, 1.5), clamp(v, -0.75, 0.75), stream, 1.0);
 }`;
 
 /** One stencil for the wake velocity and the surface normal. */
@@ -297,6 +314,7 @@ void main() {
   vec2 u = texelFetch(uWave, clamp(p + ivec2(0, -1), ivec2(0), sz - 1), 0).rb;
   vec2 d = texelFetch(uWave, clamp(p + ivec2(0, 1), ivec2(0), sz - 1), 0).rb;
   vec2 current = vec2(d.y - u.y, l.y - r.y) * (0.5 * uInvCell);
+  current *= 180.0 / max(180.0, length(current));
   o = vec4(current, (r.x - l.x) * 0.5, (d.x - u.x) * 0.5);
 }`;
 

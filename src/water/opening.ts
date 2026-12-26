@@ -6,9 +6,10 @@
  *
  * This is the seam between whatever a first visit has to make ready and the
  * entrance. The entrance waits on `ready` before it begins and calls `over`
- * when it has run. Today nothing holds it: `ready` is already resolved. A
- * task that builds a first visit's shader programs during the opening hands
- * its own promise to `holdOpening` before the flight mounts, and may listen
+ * when it has run. Nothing holds this seam today: `ready` is already
+ * resolved, and the flight itself waits for its route's programs
+ * (`routeWarm`). Any other work the entrance should wait for hands its own
+ * promise to `holdOpening` before the flight mounts, and may listen
  * for the end with `whenOpened`.
  */
 

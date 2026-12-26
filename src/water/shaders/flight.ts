@@ -26,13 +26,13 @@ import { OPEN_WATER } from './water';
 import { BOX_HIT, DEEP_ICE_FEATURES, GLACIER_ICE, SEG_D, SHALLOWS, STATION_COMMON } from './stations';
 import { PANO, SHADE_AZ, WIND } from './terrain';
 import { type Subject, customSubjects, subjects } from '../registry';
-import { shaderSources } from './subjects';
+import type { shaderSources } from './subjects';
 import { F_DEFINES } from '../variants';
 import { BASIN, DELTA, ISLAND, LAKE, LIP, lipY, OUTLET, SHARDS, STREAM, T2, TARN, TARN_BAY, TRIBS } from '../world';
 
 function sourceFor(pass: Subject['pass']) {
   const subject = subjects.find(s => s.pass === pass);
-  return subject && shaderSources[subject.shader.source];
+  return subject && `//#SUBJECT:${subject.shader.source}`;
 }
 
 /** The water sits this far below the land, world units. */
@@ -72,8 +72,10 @@ export function freeboardAt(y: number) {
  * @param features the subjects to keep: bits of F
  * @param defines any further names to define (DAY or NIGHT: the theme, known when it is compiled; and the checks' own)
  */
-export const flightSource = (features: number, defines: string[] = []) => {
+export const flightSource = (features: number, defines: string[] = [], sources?: typeof shaderSources) => {
   let src = FLIGHT_SRC.replace('//#DEFS', [...F_DEFINES.filter((_, i) => features & (1 << i)), ...defines.filter((d) => !d.includes('='))].map((n) => `#define ${n}`).join('\n'));
+  src = src.replace(/\/\/#SUBJECT:(\w+)/g, (_, key: keyof typeof shaderSources) =>
+    sources?.[key] ?? (key === 'BASIN_OBJECT' ? 'float gSlabSoft = 0.0;' : ''));
   // (The checks' own experiment, DBG_LIVE=n: n values worked out at the top of main and kept to its end, to weigh what a
   // value that must be held across the whole pass costs.)
   const live = defines.find((d) => d.startsWith('DBG_LIVE='));
@@ -114,7 +116,7 @@ uniform vec3 uCamU;
 uniform vec2 uLens;        // x: tan of half the vertical field of view, y: aspect
 uniform float uPxAng;      // the angle one device pixel spans, radians
 uniform vec4 uSim;         // x: world y of sim row 0, y: texel size, z: w, w: h
-uniform vec2 uBedSize;
+uniform vec3 uBedSize;
 uniform float uBedDiv;
 ${subjects.filter(s => s.event).map(s => `#ifdef ${s.define}
 uniform float uProgress_${s.define};
@@ -235,7 +237,7 @@ float gL2 = 0.0;
 // 0..1: how far a mirror's aurora has eased from rays to a plain wash.
 float gWash = 0.0;
 
-vec2 bedUv(vec2 w) { return w / (uBedSize * uBedDiv); }
+vec2 bedUv(vec2 w) { return (w - vec2(0.0, uBedSize.z)) / (uBedSize.xy * uBedDiv); }
 #ifndef F_ICE
 #define NO_ICE_FIELD
 #endif
@@ -1275,14 +1277,13 @@ ${sourceFor('pool') ?? ''}
 /** Where the stream's middle lies at a distance down the valley. */
 float streamX(float y) {
   const vec2 P[${STREAM.length}] = vec2[${STREAM.length}](${STREAM.map((q) => `vec2(${q.x.toFixed(1)}, ${q.y.toFixed(1)})`).join(', ')});
-  float x = P[0].x;
-  for (int i = 0; i < ${STREAM.length - 1}; i++) {
-    if (y > P[i].y) {
-      float t = clamp((y - P[i].y) / (P[i + 1].y - P[i].y), 0.0, 1.0);
-      x = mix(P[i].x, P[i + 1].x, t * t * (3.0 - 2.0 * t));
-    }
+  int lo = 0, hi = ${STREAM.length - 1};
+  for (int i = 0; i < ${Math.ceil(Math.log2(STREAM.length - 1))}; i++) {
+    int mid = (lo + hi) / 2;
+    if (y > P[mid].y) lo = mid;
+    else hi = mid;
   }
-  return x;
+  return mix(P[lo].x, P[lo+1].x, smoothstep(P[lo].y, P[lo+1].y, y));
 }
 
 // 1 over the lake's dark water while the sheet stands round it, by day.
@@ -1340,13 +1341,13 @@ vec3 waterColor(vec2 pw, vec4 bw, vec3 dir, float foot, float footL, float iceSh
   vec2 slope = wv.ba * 9.0 + dgrad + swell;
   float offshore = 1.0 - inSim * (1.0 - smoothstep(8.0, 55.0, footL));
   if (offshore > 0.0) slope += longSwell(pw, dir.xy, footL) * (0.00135 * offshore * open);
-  slope += gWake * mix(0.2, 1.0, offshore);
   // (In the basin the waves run in on the block.)
 #ifdef F_SLAB
   if (slabOn > 0.0) slope = mix(slope, blockSwell(pw, slope), slabOn);
 #endif
   // (The clear pool is measuring-still: what lies on its bed is read.)
   slope *= 1.0 - 0.72 * poolAt(pw);
+  slope += gWake;
   float men = smoothstep(-5.0, -0.5, bw.r);
   slope += bw.ba * men * 0.12;
   vec3 n = normalize(vec3(-slope, 1.0));
@@ -1459,7 +1460,7 @@ vec3 waterColor(vec2 pw, vec4 bw, vec3 dir, float foot, float footL, float iceSh
       t *= fadeC;
     }
     // (Still water has no ripple to focus: its neighbours are not read.)
-    if (inSim > 0.0 && net > 0.0 && dot(wv, wv) > 2e-9) {
+    if (inSim > 0.0 && net > 0.0 && dot(wv.ba, wv.ba) > 2e-9) {
       vec2 e = 1.6 / uSim.zw;
       float gx1 = textureLod(uWave, suv + vec2(e.x, 0.0), 0.0).b;
       float gx0 = textureLod(uWave, suv - vec2(e.x, 0.0), 0.0).b;
@@ -2189,7 +2190,7 @@ vec3 seaColor(vec2 pw, vec3 dir, float t, float footL) {
   heave += dot(swell, uBearings.xy) * 0.105 * farWater * exposure;
   if (uWakeCount > 0) {
     vec2 wake = gWake * exposure;
-    g -= wake * (1.0 - 0.77 * local);
+    g -= wake;
     heave += dot(wake, uBearings.zw) * 12.0;
   }
   vec3 n = normalize(vec3(g, 1.0));
@@ -2406,7 +2407,7 @@ ${sourceFor('shards') ?? ''}
 #endif
 
 ${customSubjects.map(s => `#ifdef ${s.define}
-${shaderSources[s.shader.source]}
+//#SUBJECT:${s.shader.source}
 #endif`).join('\n')}
 void main() {
   skyKey();
@@ -2689,7 +2690,12 @@ void main() {
         cut += wall * aWall;
       }
       if (aWall < 1.0) {
-        if (uWakeCount > 0) gWake = wakeSlope(pw);
+        // One offshore packet for the normal, heave and every mirror.
+        // The local solver already received the same gesture.
+        if (uWakeCount > 0) {
+          float outside = 1.0 - simWeight(simUv(pw));
+          if (outside > 0.0) gWake = wakeSlope(pw) * outside * (1.0 - 0.72 * poolAt(pw));
+        }
 #ifdef SEA
         // Past the delta's front the water is the open sea.
         float seaK = seaAt(pw, bw.r);

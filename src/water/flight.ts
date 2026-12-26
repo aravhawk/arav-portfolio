@@ -23,7 +23,7 @@ import { opening } from './opening';
 import { loadBegin, loadDrop, loadLog, loadOver, loadStep } from './load';
 import type { LoadId } from './load-steps';
 import { BLOOM_DOWN, BLOOM_KEEP, BLOOM_UP, RECONSTRUCT } from './shaders/finish';
-import { NEAR_FULL, REST_SHARE, type Pace, costAt, easeScale, restPace, travelPace, travelling } from './pace';
+import { NEAR_FULL, type Pace, costAt, easeScale, expect, lowTenth, restPace, travelPace, travelling } from './pace';
 import { FLIGHT_FREEBOARD, flightSource, freeboardAt, snowShadowBearing } from './shaders/flight';
 import { GROUND, MOUNT_EDGE, MOUNT_H, MOUNT_PANO, PANO, SHADE_DIRS, SNOW_H } from './shaders/terrain';
 import { starts } from './registry';
@@ -153,6 +153,8 @@ interface Variant {
 
 /** How long the reader must have left the page alone before a program is built (ms): no scroll, no pointer, no key. */
 const IDLE_MS = 450;
+/** The longest the first screen's entrance waits for the route's programs, ms. */
+const ENTER_WAIT = 6000;
 
 export class FlightEngine extends WaterEngine {
   private slabTex: WebGLTexture | null = null;
@@ -196,18 +198,20 @@ export class FlightEngine extends WaterEngine {
   /** The home page is told how far the start-up has come (load.ts). */
   onStep: (id: LoadId, k: number, n: number) => void = () => {};
 
-  /**
-   * Link the simulation and baking programs first. The larger scene
-   * programs can then link alongside the bake. Behind the still, draw a
-   * pixel with each one needed for the whole route (or the opening
-   * view of an inner page) and wait for its fence before handing over.
-   */
+  private subjects?: typeof import('./shaders/subjects').shaderSources;
+  private readonly lakeMask = F.ICE | F.NAME | F.FIELD;
+  private disposed = false;
+  onUnavailable?: () => void;
+
+  /** Link only the opening view alongside the bake. The first real
+   * draw uses the finished bed and lettering, behind the poster. */
   async prepare(isCancelled: () => boolean = () => false): Promise<void> {
     const gl = this.gl;
     const tick = () => new Promise<void>((r) => setTimeout(r, 0));
     const src = this.sources();
     const pending = Object.keys(src).map((k) => [k, compileBegin(gl, src[k], k)] as const);
-    const firsts = this.firstNeeds ? [...new Set(this.firstNeeds)] : this.cover;
+    const firsts = this.firstNeeds ? [...new Set(this.firstNeeds)] : [this.lakeMask];
+    if (this.firstNeeds) this.subjects = (await import('./shaders/subjects')).shaderSources;
     this.onStep('shaders', 0, pending.length);
     await tick();
     let linked = 0;
@@ -249,10 +253,7 @@ export class FlightEngine extends WaterEngine {
     await this.stand(firsts, isCancelled);
   }
 
-  /**
-   * Build these variants of the pass for the theme the picture is in, and wait for each to have drawn its first
-   * pixel: what the page does behind its still. One at a time; the driver cannot be hurried.
-   */
+  /** Resolve the opening links, including the uniform-light fallback. */
   private async stand(masks: number[], isCancelled: () => boolean): Promise<void> {
     const gl = this.gl;
     const wait = () => new Promise<void>((r) => setTimeout(r, 8));
@@ -274,15 +275,38 @@ export class FlightEngine extends WaterEngine {
       // A partial route can drop a whole subject later. Fall back to the
       // readable page while we still have its poster and loading state.
       if (!v?.prog) throw new Error(`Flight program unavailable: ${maskName(mask)}`);
-      for (let n = 0; n < 1500 && this.warming(); n++) await wait();
-      this.warmOne(v);
-      for (let n = 0; n < 1500 && this.warming(); n++) await wait();
     }
     this.onStep('build', 1, 1);
   }
 
-  /** Inner pages only build the programs needed for the first scene.
-   * The home page warms every stretch before handing over the camera. */
+  /** Station code isn't on the lake's critical path. Keep the previous
+   * frame intact on a fast rail jump until its destination has linked. */
+  async streamRoute() {
+    try {
+      const { shaderSources } = await import('./shaders/subjects');
+      if (this.disposed) return;
+      this.subjects = shaderSources;
+      for (const mask of this.cover) this.begin(mask, this.mode());
+    } catch {
+      if (!this.disposed) this.onUnavailable?.();
+    }
+  }
+
+  /**
+   * Where the first screen's entrance is. A program's first draw holds every frame on the page for up to a second on a
+   * driver that has not seen it. While the entrance is held the picture is its own still, so that is when the route is
+   * drawn; and while it plays no program is.
+   */
+  opening: 'held' | 'playing' | 'over' = 'over';
+  /** Whether every program of the route has drawn (or cannot): from here no scroll meets a cold one. */
+  get routeWarm(): boolean {
+    return !!this.subjects && this.cover.every((mask) => {
+      const v = this.begin(mask, this.mode());
+      return !v || v.live || v.failed;
+    });
+  }
+
+  /** Inner pages only build the programs needed for the first scene. */
   firstNeeds: number[] | null = null;
   private readonly cover = coverFlight();
   private firstMode: Mode = 'any';
@@ -302,13 +326,14 @@ export class FlightEngine extends WaterEngine {
   /** Hand a variant to the driver once. If it rejected a specialised
    * program, try the same subjects with a uniform for the light. */
   private begin(mask: number, mode: Mode): Variant | undefined {
+    if (!this.subjects && (mask & ~this.lakeMask)) return;
     const key = `${mask}:${mode}`;
     const existing = this.variants.get(key);
     if (existing?.failed && mode !== 'any') return this.begin(mask, 'any');
     if (existing || this.gl.isContextLost()) return existing;
     const now = performance.now();
     this.note('link', key);
-    const pending = compileBegin(this.gl, flightSource(mask, MODE_DEFS[mode]), `flight:${maskName(mask)}:${mode}`);
+    const pending = compileBegin(this.gl, flightSource(mask, MODE_DEFS[mode], this.subjects), `flight:${maskName(mask)}:${mode}`);
     const v = { mask, mode, pending, prog: null, failed: false, began: now, took: 0, warm: false, live: false };
     this.variants.set(key, v);
     return v;
@@ -377,19 +402,22 @@ export class FlightEngine extends WaterEngine {
    * A program's first draw: one pixel in a corner of the frame, in the very state the picture is drawn in (the driver
    * builds a program anew for any other), before the frame's own pieces, which cover it. Nothing waits for it here.
    */
+  private queued: Variant | null = null;
   private warmOne(v: Variant) {
+    if (this.queued || v.warm || !v.prog || this.gl.isContextLost()) return;
+    this.queued = v;
+    this.dirty = true;
+  }
+
+  private warmPixel(cam: Basis, aspect: number, at: FlightMoment, light: ReturnType<FlightEngine['frameLight']>) {
+    const v = this.queued;
+    if (!v) return;
+    this.queued = null;
     const gl = this.gl;
-    if (v.warm || !v.prog || gl.isContextLost()) return;
     v.warm = true;
     this.warmingNow.push(v);
     this.note('draw', `${v.mask}:${v.mode}`);
-    gl.useProgram(v.prog.prog);
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, 0, 1, 1);
-    drawTo(gl, null, this.canvas.width, this.canvas.height);
-    gl.disable(gl.SCISSOR_TEST);
-    // (The screen has been drawn on: the frame's own pieces must cover it before it is shown.)
-    this.dirty = true;
+    this.scene(v, cam, aspect, at, light, [[0, 0, 1, 1]]);
     if (this.warmFence) gl.deleteSync(this.warmFence);
     this.warmFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
@@ -399,9 +427,17 @@ export class FlightEngine extends WaterEngine {
     if (this.warming()) return;
     // Cold driver builds hold even a stationary, animated scene. Use the
     // already-live programs until a genuinely uncovered piece is needed.
-    if (now - Math.max(this.stillSince, this.inputAt) < IDLE_MS) return;
-    for (const v of this.variants.values()) if (v.pending) return;
+    if (this.trip.on || this.themeWant !== null || this.opening === 'playing') return;
+    if (this.opening !== 'held' && now - Math.max(this.stillSince, this.inputAt) < IDLE_MS) return;
     const mode = this.mode();
+    if (!this.firstNeeds && this.subjects) {
+      for (const mask of this.cover) {
+        const v = this.begin(mask, mode);
+        if (!v?.prog || v.warm) continue;
+        this.warmOne(v);
+        return;
+      }
+    }
     for (const t of this.drawnTiles) {
       // The last frame before a dissolve still belongs to the old theme.
       // Its pieces tell us nothing about gaps in the new one's coverage.
@@ -431,7 +467,7 @@ export class FlightEngine extends WaterEngine {
     }
     const t0 = performance.now();
     try {
-      const prog = compileEnd(this.gl, compileBegin(this.gl, flightSource(mask, defines), 'flight:held'));
+      const prog = compileEnd(this.gl, compileBegin(this.gl, flightSource(mask, defines, this.subjects), 'flight:held'));
       this.shading.add(prog);
       this.forced = { mask, mode: 'any', pending: null, prog, failed: false, began: t0, took: performance.now() - t0, warm: true, live: true };
       this.heldProgs.set(key, this.forced);
@@ -506,7 +542,7 @@ export class FlightEngine extends WaterEngine {
   setTheme(t: number, instant = false) {
     if (!THEMED || instant || !this.variants.size) {
       super.setTheme(t, true);
-      this.canvas.dataset.light = t >= 0.5 ? 'dark' : 'light';
+      this.syncInk(t >= 0.5 ? 'dark' : 'light');
       return;
     }
     this.themeWant = t;
@@ -526,7 +562,7 @@ export class FlightEngine extends WaterEngine {
     // a scroll and issue at most one new first draw per fence at rest.
     const moving = !this.quiet && this.trip.on;
     let busy = this.warming() || moving;
-    const reach = this.firstNeeds ? this.drawnTiles.map((t) => t.mask) : this.cover;
+    const reach = new Set(this.drawnTiles.map(t => t.by.mask));
     for (const mask of reach) {
       const v = this.begin(mask, other);
       // Both versions failed. Preserve the complete, interactive scene
@@ -554,7 +590,7 @@ export class FlightEngine extends WaterEngine {
     this.veil?.remove();
     this.veil = null;
     if (!host || this.still || this.held !== null || typeof document === 'undefined') {
-      this.canvas.dataset.light = light;
+      this.syncInk(light);
       return;
     }
     const c = document.createElement('canvas');
@@ -562,7 +598,7 @@ export class FlightEngine extends WaterEngine {
     c.height = this.canvas.height;
     const ctx = c.getContext('2d');
     if (!ctx) {
-      this.canvas.dataset.light = light;
+      this.syncInk(light);
       return;
     }
     ctx.drawImage(this.canvas, 0, 0);
@@ -573,24 +609,28 @@ export class FlightEngine extends WaterEngine {
     this.veil = c;
     // Switch the ink once the incoming light dominates. A second press
     // can replace this dissolve partway through it.
-    const matchInk = () => {
-      if (this.veil !== c) return;
-      if (Number(getComputedStyle(c).opacity) > 0.5) requestAnimationFrame(matchInk);
-      else this.canvas.dataset.light = light;
-    };
     requestAnimationFrame(() => requestAnimationFrame(() => {
       c.style.opacity = '0';
-      requestAnimationFrame(matchInk);
+      // The ease-out curve reaches half opacity early in the 420ms fade.
+      window.setTimeout(() => { if (this.veil === c) this.syncInk(light); }, 65);
     }));
     window.setTimeout(() => {
       c.remove();
       if (this.veil === c) {
-        this.canvas.dataset.light = light;
+        this.syncInk(light);
         this.veil = null;
       }
     }, 700);
   }
   private veil: HTMLCanvasElement | null = null;
+
+  syncInk(light = this.canvas.dataset.light) {
+    if (!light) return;
+    this.canvas.dataset.light = light;
+    const band = this.canvas.closest<HTMLElement>('.band');
+    if (band) band.dataset.sceneLight = light;
+    else if (!this.firstNeeds) document.documentElement.dataset.sceneLight = light;
+  }
 
   /** The snow's relief, baked once. */
   private ground!: Target;
@@ -663,10 +703,7 @@ export class FlightEngine extends WaterEngine {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    // (The skyline is read back: the GPU is waited for a task at a time first, so the read does not hold the page
-    // while the panorama is still being marched.)
-    await this.drain();
-    this.findSunrise(w);
+    await this.findSunrise(w);
     freeTarget(gl, country);
     freeTarget(gl, raw);
   }
@@ -681,16 +718,26 @@ export class FlightEngine extends WaterEngine {
    * few degrees of where the picture wants it, and it is known how high the
    * crest there stands, so its edge can be made to clear it.
    */
-  private findSunrise(w: number) {
+  private async findSunrise(w: number) {
     const gl = this.gl;
     const col = (az: number) => Math.round((az / (2 * PANO.az) + 0.5) * w);
     const x0 = col(SUN_END_AZ - 0.2);
     const x1 = col(SUN_END_AZ + 0.2);
     const n = x1 - x0 + 1;
     const px = new Uint8Array(n * this.panoH * 4);
+    const buffer = gl.createBuffer();
+    if (!buffer) return;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, px.byteLength, gl.STREAM_READ);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.pano.fbo);
-    gl.readPixels(x0, 0, n, this.panoH, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.readPixels(x0, 0, n, this.panoH, gl.RGBA, gl.UNSIGNED_BYTE, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    await this.drain();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.deleteBuffer(buffer);
     // The skyline: the highest row in each column that is not open sky.
     const sky = new Float32Array(n);
     for (let x = 0; x < n; x++) {
@@ -914,8 +961,8 @@ export class FlightEngine extends WaterEngine {
 
   /**
    * The pace (see pace.ts): the resolution the scene is drawn at and how often, worked out each frame from where the
-   * flight is, how fast this device is and whether the camera travels. Only a page that has measured its device is
-   * paced (the home page: `calibrate`); an inner page's band is drawn every frame at the screen's resolution.
+   * flight is, how fast this device is and whether the camera travels.
+   * An inner page's band is drawn every frame at the screen's resolution.
    */
   paced = false;
   /** How slow this device is against the cost map's: 1 the same. As measured, and as corrected since by missed frames. */
@@ -992,8 +1039,8 @@ export class FlightEngine extends WaterEngine {
     // ground is, and its turning. (The first screen's entrance and its breathing are its own life, not travel.)
     let flow = 0;
     const lc = this.lastCam;
-    // (They are told from travel by the scroll: while it has not moved, the camera's motion is the first screen's own.)
-    const own = (at.idle || at.entering) && at.hour === this.lastHour;
+    const own = Math.abs((at.hour ?? 0) - (this.lastHour ?? 0)) < 1e-5;
+    if (!own) this.stillSince = now;
     this.lastHour = at.hour;
     if (lc && ms > 2 && !own) {
       const dp = Math.hypot(cam.pos[0] - lc.pos[0], cam.pos[1] - lc.pos[1], cam.pos[2] - lc.pos[2]);
@@ -1004,7 +1051,9 @@ export class FlightEngine extends WaterEngine {
     // (Taken over a twentieth of a second, not one interval: the page scrolls in whole pixels, and as a scroll dies
     // away a one-pixel step is twice the speed on a display with half the interval. Measured at 60 and 120 Hz:
     // without this the camera was called travelling a third of a second longer at 120.)
-    this.flow += (flow - this.flow) * (1 - Math.exp(-Math.max(0, Math.min(ms, 100)) / 50));
+    // A rail jump has no momentum. Let the travel hysteresis alone
+    // cover a held scroll coordinate, including pointer-only frames.
+    this.flow = own ? 0 : this.flow + (flow - this.flow) * (1 - Math.exp(-Math.max(0, Math.min(ms, 100)) / 50));
     const was = this.trip.on;
     this.trip = travelling(this.trip, this.flow, now);
     const moving = h.travel ?? this.trip.on;
@@ -1017,12 +1066,12 @@ export class FlightEngine extends WaterEngine {
     };
     const p = (this.paceNow = { travel: travelPace(input), rest: restPace(input) });
     const want = moving ? p.travel : p.rest;
-    if (!this.leanHeld) this.lean = Math.max(p.travel.lean, p.rest.lean);
+    if (!this.leanHeld) this.lean = moving ? p.travel.lean : 0;
     this.every = h.every ?? want.every;
-    this.scaleNow = h.scale ?? easeScale(this.scaleNow, want.scale, Math.max(0, Math.min(ms, 100)) / 1000);
+    this.scaleNow = h.scale ?? easeScale(this.scaleNow, moving ? want.scale : 1, Math.max(0, Math.min(ms, 100)) / 1000);
     // A frame at rest may be shown for more than one interval. The first frame of travel never waits, nor does one
     // something else has asked for (a press, a theme, a program that has just drawn for the first time).
-    if (forced || (moving && !was) || ++this.sinceDrawn >= this.every) {
+    if (forced || !own || (moving && !was) || ++this.sinceDrawn >= this.every) {
       this.sinceDrawn = 0;
       return true;
     }
@@ -1352,9 +1401,12 @@ export class FlightEngine extends WaterEngine {
 
   private response = new WaterResponse();
 
-  /** Keep the camera used for the water hit, scene and DOM anchors in step. */
+  /** Input, labels and pacing use the authored eye. Only the rendered
+   * world has pointer parallax. */
+  authored: Basis | null = null;
   viewFrom(pose: Pose, now: number) {
-    return this.quiet ? basisOf(pose) : this.response.camera(pose, now);
+    this.authored = basisOf(pose);
+    return this.quiet ? this.authored : this.response.camera(pose, now);
   }
 
   point(x: number, y: number, hit: WaterHit | null, press: boolean) {
@@ -1425,6 +1477,20 @@ export class FlightEngine extends WaterEngine {
    * smaller copies, read along the tilt, so the type keeps its counters when it is seen small and at an angle.
    */
   private boardFor = '';
+  releasePicture(kind: 'sheet' | 'slab' | 'face') {
+    if (kind === 'sheet') {
+      this.boardFor = '';
+      this.gl.deleteTexture(this.sheetTex);
+      this.sheetTex = null;
+    } else if (kind === 'slab') {
+      this.gl.deleteTexture(this.slabTex);
+      this.slabTex = null;
+    } else {
+      this.gl.deleteTexture(this.faceTex);
+      this.faceTex = null;
+    }
+  }
+
   async setBoard(aspect: number) {
     const gl = this.gl;
     const width = this.canvas.width;
@@ -1500,8 +1566,9 @@ export class FlightEngine extends WaterEngine {
     // The pace: at rest a frame may stand for two of the display's intervals (see `pace`); then nothing below runs,
     // and the clock is not read, so the next frame's step of time covers both.
     {
-      const under = groundUnder(cam, 0.5, 0.9, aspect);
-      if (!this.pace(now, beat, cam, aspect, at, under ? under.t : 1e4, this.dirty)) return;
+      const eye = this.authored ?? cam;
+      const under = groundUnder(eye, 0.5, 0.9, aspect);
+      if (!this.pace(now, beat, eye, aspect, at, under ? under.t : 1e4, this.dirty)) return;
     }
     // Keep projected DOM geometry on the same interval as the rendered camera.
     if (placeCaptions) at.capK = placeCaptions(now);
@@ -1510,7 +1577,7 @@ export class FlightEngine extends WaterEngine {
     dt = Math.min(dt, 1 / 20);
 
     // Melt follows scroll, so it reverses exactly.
-    const m = this.iceTex ? Math.min(1, Math.max(0, melt)) : 0;
+    const m = Math.min(1, Math.max(0, melt));
     const rate = Math.abs(m - this.melt) / Math.max(dt, 1e-3);
     this.meltRate += (Math.min(rate, 1.1) - this.meltRate) * (1 - Math.exp(-dt * 6));
     // While the letters melt, water runs off them and falls into the pool at their feet: a small ring, here and there,
@@ -1547,7 +1614,6 @@ export class FlightEngine extends WaterEngine {
     if (key !== this.camKey) {
       this.camKey = key;
       this.dirty = true;
-      if (!at.idle) this.stillSince = clock;
     }
 
     // The simulation's window follows where the camera looks: from a little
@@ -1599,9 +1665,16 @@ export class FlightEngine extends WaterEngine {
       const r = this.ringQ.shift()!;
       this.splash(r.x, r.y, 24, 0.85);
     }
-    this.simulate(dt, top);
     this.build(clock);
-    this.draw(cam, aspect, at);
+    const timing = this.sampleSpeed(at, aspect);
+    this.simulate(dt, top);
+    const drawn = this.draw(cam, aspect, at);
+    if (timing) gl.endQuery(this.timer!.TIME_ELAPSED_EXT);
+    // (A frame held back for its program took no time, and says nothing of the device.)
+    if (timing && !drawn && this.probe) {
+      gl.deleteQuery(this.probe.query);
+      this.probe = undefined;
+    }
     this.dirty = false;
     turned();
   }
@@ -1629,8 +1702,7 @@ export class FlightEngine extends WaterEngine {
     for (const t of this.tiles(cam, aspect, need)) {
       if (!this.firstNeeds && Array.from(this.variants.values()).some(v => v.live && (v.mode === mode || v.mode === 'any') && (v.mask & t.mask) === t.mask)) continue;
       const v = this.begin(t.mask, mode);
-      if (v?.prog && !v.warm && !busy) this.warmOne(v);
-      if (!v?.live) ready = false;
+      if (!v?.prog || busy) ready = false;
     }
     return ready;
   }
@@ -1651,8 +1723,8 @@ export class FlightEngine extends WaterEngine {
     for (const p of st.plates) top = Math.max(top, p.h);
     return [
       [
-        [b[0] - 12, b[1] - 12, -FLIGHT_FREEBOARD - top * 0.5],
-        [b[2] + 12, b[3] + 12, top * 1.04 + 8],
+        [b[0] - 24, b[1] - 24, -FLIGHT_FREEBOARD - top * 0.72 - 16],
+        [b[2] + 24, b[3] + 24, top * 1.04 + 8],
       ],
       // (Their image in the ice lies toward the eye from their feet, as far as the pass looks for it: NAME_SHADE.)
       [
@@ -1683,12 +1755,11 @@ export class FlightEngine extends WaterEngine {
     // elevation (and therefore the moment of sunrise) stays authored.
     const response = this.response;
     if (response.x || response.y) {
-      const angle = response.x * 0.012;
+      const angle = response.x * 0.002;
       const c = Math.cos(angle), s = Math.sin(angle);
       const turn = ([x, y, z]: V3): V3 => [x * c + y * s, y * c - x * s, z];
       sky.sun = turn(sky.sun);
       sky.keyDir = turn(sky.keyDir);
-      sky.key = sky.key.map(v => v * (1 + response.y * 0.045)) as V3;
     }
     // The moon stands where the night's light comes from: the first screen's own while the name stands, then the hour's, until it sets.
     const moon = [...sky.keyDir, night * Math.max(heroK, sky.moon)];
@@ -1725,20 +1796,37 @@ export class FlightEngine extends WaterEngine {
     return { sky, moon, extinction, distanceAir, emission, lowExtinction, bearings, shadow, film, lee, captionLee, waves };
   }
 
-  private draw(cam: Basis, aspect: number, at: FlightMoment, calibrating = false) {
+  /** Draw the frame. False when it was held back, the last one standing, for a program still being linked. */
+  private draw(cam: Basis, aspect: number, at: FlightMoment): boolean {
     const gl = this.gl;
     const need = this.needs(cam, aspect);
     this.needed = need;
     const night = Math.min(1, Math.max(0, this.theme));
-    this.drawnTiles = [];
-    const light = this.frameLight(cam, aspect, at, night);
     // The scene's size in pixels: the screen's own, or less while the camera travels (see `pace`). A smaller scene is
     // drawn in the corner of the screen's own buffer, by the same programs in the same state as a full one (the
     // driver builds a program anew for every kind of target), and then brought to the screen's size (`reconstruct`).
     const small = this.scaleNow < 1;
     const sw = small ? Math.max(2, Math.round(this.canvas.width * this.scaleNow)) : this.canvas.width;
     const sh = small ? Math.max(2, Math.round(this.canvas.height * this.scaleNow)) : this.canvas.height;
+    const tiles = this.tiles(cam, aspect, need, sw, sh);
+    if (!this.forced && !this.firstNeeds) {
+      const mode = this.mode();
+      for (const tile of tiles) {
+        if (this.drawnTiles.some(t => (t.by.mode === mode || t.by.mode === 'any') && (t.by.mask & tile.mask) === tile.mask)) continue;
+        const mask = !this.subjects && !(tile.mask & ~this.lakeMask)
+          ? this.lakeMask : this.cover.find(m => (m & tile.mask) === tile.mask) ?? tile.mask;
+        const v = this.begin(mask, mode);
+        if (v?.failed) queueMicrotask(() => this.onUnavailable?.());
+        if (!v?.prog) {
+          this.dirty = true;
+          return false;
+        }
+      }
+    }
+    this.drawnTiles = [];
+    const light = this.frameLight(cam, aspect, at, night);
     this.view = [0, 0, sw, sh];
+    this.warmPixel(cam, aspect, at, light);
     // Every tile will be replaced. Discarding the old colour lets tile-based
     // GPUs open this render pass without loading last frame's full-size colour.
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1750,10 +1838,9 @@ export class FlightEngine extends WaterEngine {
       this.scene(this.forced, cam, aspect, at, light, null);
       if (small) this.reconstruct(light);
       this.glow(night);
-      return;
+      return true;
     }
     // Each piece of the frame by the leanest variant that carries what stands in that piece.
-    const tiles = this.tiles(cam, aspect, need, sw, sh);
     if (need & F.NAME) this.namePixels.set(tileBounds(tiles, F.NAME));
     const groups = new Map<Variant, Tile['px']>();
     for (const t of tiles) {
@@ -1775,7 +1862,7 @@ export class FlightEngine extends WaterEngine {
     this.glow(night);
     // The first frame is drawn behind the still, and stands once the GPU has finished it: every pass in it has then
     // drawn for the first time (the simulation's, the copy to the screen, the glow's), and the page may show it.
-    if (!calibrating && !this.drew) {
+    if (!this.drew) {
       if (!this.firstFence) {
         this.firstFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
         gl.flush();
@@ -1786,6 +1873,7 @@ export class FlightEngine extends WaterEngine {
       }
       this.dirty = true;
     }
+    return true;
   }
   private firstFence: WebGLSync | null = null;
   /** Where in the screen's buffer the scene is being drawn: x, y, width, height in device pixels. */
@@ -1847,63 +1935,45 @@ export class FlightEngine extends WaterEngine {
   }
 
   /**
-   * Measure the actual opening frame, including waves and film. Warm
-   * once, then time two frames together to keep the GPU busy. Count
-   * GPU time where available so main-thread scheduling and device
-   * throttling don't make a fast renderer skip every other frame.
+   * How fast this device is, read from real frames: one timer query at a time, collected when it is ready and never
+   * waited for. A lightly loaded GPU slows its clock and reads long (pitfalls.md), so one reading settles nothing: a few
+   * at rest give the first answer, and the rest come on the move, where the load brings the clock up, a fifth of a
+   * second apart so that no one stretch decides it (`lowTenth`). Without the timer (WebKit) the device starts as the
+   * reference, and `beat` corrects it.
    */
-  async calibrate(cam: Basis, aspect: number, at: FlightMoment): Promise<void> {
-    const gl = this.gl;
-    if (!this.ready || !this.bedA || !this.bedB || !this.wave || this.still || gl.isContextLost()) return;
-    const near = groundUnder(cam, 0.5, 0.9, aspect);
-    const top = Math.min(REST.y + SPAN * 0.5, Math.max(-SPAN * 0.5, (near?.y ?? cam.pos[1]) - SPAN * 0.14));
-    this.melt = this.iceTex ? Math.min(1, Math.max(0, at.melt)) : 0;
-    const round = () => {
-      this.simulate(1 / 60, top);
-      this.draw(cam, aspect, at, true);
-    };
-    round();
-    await this.drain();
-    const measure = async () => {
-      const ext = this.timer;
-      const timer = ext && gl.createQuery();
-      const t0 = performance.now();
-      if (ext && timer) gl.beginQuery(ext.TIME_ELAPSED_EXT, timer);
-      round();
-      round();
-      if (ext && timer) gl.endQuery(ext.TIME_ELAPSED_EXT);
-      await this.drain();
-      let ms = (performance.now() - t0) / 2;
-      if (ext && timer) {
-        if (gl.getQueryParameter(timer, gl.QUERY_RESULT_AVAILABLE) && !gl.getParameter(ext.GPU_DISJOINT_EXT)) {
-          ms = gl.getQueryParameter(timer, gl.QUERY_RESULT) / 2e6;
-        }
-        gl.deleteQuery(timer);
+  private probe?: { query: WebGLQuery; expected: number };
+  private readings: number[] = [];
+  private restProbes = 3;
+  private probedAt = 0;
+  private sampleSpeed(at: FlightMoment, aspect: number) {
+    const gl = this.gl, ext = this.timer;
+    if (!this.paced || !ext || !this.drew) return false;
+    if (this.probe) {
+      const { query, expected } = this.probe;
+      if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return false;
+      const ms = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+      if (ms > 0.2 && expected > 0.2 && !gl.getParameter(ext.GPU_DISJOINT_EXT)) {
+        const low = this.readings;
+        low.push(ms / expected);
+        const kept = this.speed > this.speed0;
+        this.speed0 = lowTenth(low);
+        // (What missed frames have since said of the device stands.)
+        if (!kept) this.speed = this.speed0;
       }
-      return ms;
-    };
-    // A cold GPU can still be ramping up on the first timed pair.
-    // Check again before committing the opening to half rate. Avoid
-    // another pair on a device already far outside the frame budget.
-    let ms = await measure();
-    const room = REST_SHARE * (1000 / 60);
-    if (ms > room && ms < 2 * room && !gl.isContextLost()) {
-      const repeat = await measure();
-      if (repeat > 0.2) ms = Math.min(ms, repeat);
+      gl.deleteQuery(query);
+      this.probe = undefined;
     }
-    const mpx = (this.canvas.width * this.canvas.height) / 1e6;
-    const expected = costAt(at.hour ?? 0, this.theme >= 0.5, aspect) * mpx;
-    if (ms > 0.2 && expected > 0.2 && !gl.isContextLost()) {
-      this.speed = this.speed0 = Math.min(12, Math.max(0.15, ms / expected));
-      this.paced = true;
-      // (The step a large screen was started at by its size alone is let go: the pace says what this device needs.)
-      if (!this.leanHeld) this.lean = this.leanNow = 0;
-    }
-    // A frame through the smaller path, so its copy and its pass are not first met on the first scroll.
-    this.scaleNow = 0.8;
-    this.draw(cam, aspect, at, true);
-    this.scaleNow = 1;
-    this.drew = false;
+    if (this.queued || this.paceHeld.scale || this.readings.length >= 80) return false;
+    const now = performance.now();
+    if (now - this.probedAt < 200 || (!this.trip.on && --this.restProbes < 0)) return false;
+    this.probedAt = now;
+    const query = gl.createQuery();
+    if (!query) return false;
+    const mpx = this.canvas.width * this.canvas.height / 1e6;
+    const cost = costAt(at.hour ?? 0, this.theme >= 0.5, aspect);
+    this.probe = { query, expected: expect({ base: this.base, mpx, cost, speed: 1, phone: this.phone }, this.scaleNow, Math.round(this.leanNow)) };
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
+    return true;
   }
 
   /** The scene, drawn by one variant: the whole frame, or only the given parts of it. */
@@ -1925,7 +1995,7 @@ export class FlightEngine extends WaterEngine {
     const [vx, vy, vw, vh] = this.view;
     gl.uniform1f(r.u.uPxAng, (2 * cam.tan) / vh);
     gl.uniform4f(r.u.uSim, this.simTop, this.simCell(), this.simW, this.simH);
-    gl.uniform2f(r.u.uBedSize, this.bedMeta.w, this.bedMeta.h);
+    gl.uniform3f(r.u.uBedSize, this.bedMeta.w, this.bedMeta.h, this.bedMeta.top);
     gl.uniform1f(r.u.uBedDiv, this.bedMeta.div);
     gl.uniform1f(r.u.uTime, this.time);
     gl.uniform1i(r.u.uWakeCount, light.waves);
@@ -2136,6 +2206,10 @@ export class FlightEngine extends WaterEngine {
   }
 
   destroy() {
+    this.disposed = true;
+    if (this.probe) this.gl.deleteQuery(this.probe.query);
+    if (this.warmFence) this.gl.deleteSync(this.warmFence);
+    if (this.firstFence) this.gl.deleteSync(this.firstFence);
     this.veil?.remove();
     this.veil = null;
     this.boardFor = '';
@@ -2200,6 +2274,7 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
   const themeNow = () => (html.dataset.theme === 'dark' ? 1 : 0);
 
   const engine = new FlightEngine(canvas, { theme: themeNow(), still: mqStill.matches, coarse });
+  engine.paced = true;
   // The loading sequence (load.ts): the engine and this mount report each step of what follows, up to the live picture.
   loadBegin();
   engine.onStep = (id, k, n) => {
@@ -2277,6 +2352,10 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
   /** The band of first-frame stills this window is in: the page's first script chose it, so the still and the picture agree. */
   const bandNow = () => bands.find((b) => b.id === html.dataset.poster) ?? posterBand(aspect, bands);
   let pictureUp = false;
+  /** When the live picture came up; and whether the opening's own hold has been let go. */
+  let upAt = 0;
+  let mayEnter = false;
+  let streaming = false;
   let enterT0 = -1;
   let enterHeld: number | null = null;
   let opened = false;
@@ -2359,6 +2438,7 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
   let boxOn = false;
   let boxLight = false;
   let boxTimer = 0;
+  let boxPending = false;
   let boxLast = 0;
   /** The block the lee now stands behind. It goes out behind one block before it comes in behind the next. */
   let leeFor: Words | null = null;
@@ -2395,7 +2475,9 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
     if (u) setBox(u.x0, u.y0, u.x1, u.y1, 12);
   };
   const scheduleBox = () => {
-    measureBox();
+    // Read after the browser has laid out this step, before next frame's
+    // projection writes. The second sample catches its final transform.
+    boxPending = true;
     window.clearTimeout(boxTimer);
     // Again once the step has set.
     boxTimer = window.setTimeout(measureBox, 420);
@@ -2438,12 +2520,14 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
     engine.touch();
   }
 
+  let viewDpr = 1;
   function measureView() {
     viewW = html.clientWidth;
     viewH = Math.max(window.innerHeight, html.clientHeight);
+    viewDpr = window.devicePixelRatio || 1;
     canvas.style.width = `${viewW}px`;
     canvas.style.height = `${viewH}px`;
-    engine.resize(viewW, viewH, 0, window.devicePixelRatio || 1);
+    engine.resize(viewW, viewH, 0, viewDpr);
     aspect = viewW / viewH;
     keys = flightKeys(aspect, engine.sunAz, false, viewH);
     const first = sections[0];
@@ -2528,62 +2612,75 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
 
   let boardRequested = false;
   let resizeTimer = 0;
+  let resizePending = false;
   const onResize = () => {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
-      measureView();
-      // The name is laid out for this screen's first camera: a new shape, a new layout.
-      if (Math.abs(aspect - cutFor) > 0.004) {
-        cutFor = aspect;
-        buildName();
+      if (coarse && viewW === html.clientWidth && viewDpr === window.devicePixelRatio &&
+          Math.abs(viewH - Math.max(window.innerHeight, html.clientHeight)) < 120) {
+        callouts.measure();
+        scheduleBox();
+        return;
       }
-      if (boardRequested && !destroyed) void engine.setBoard(aspect);
+      resizePending = true;
     }, 120);
   };
 
+  html.dataset.flight = 'on';
+  engine.syncInk();
   measureView();
   cutFor = aspect;
   buildName();
   loadStep('first', 0, 2);
-  measureView();
-  {
-    const at0 = mqStill.matches ? stillScroll(window.scrollY / unit) : window.scrollY / unit;
-    const pose0 = basisOf(poseAt(keys, at0));
-    loadStep('first', 1, 2);
-    // And how fast this device draws the scene is measured, on the frame the page opens on: the pace is set by it.
-    if (!mqStill.matches && !isCancelled() && !destroyed) {
-      await engine.calibrate(pose0, aspect, { melt: (at0 - MELT.from) / (MELT.to - MELT.from), day: dayAt(at0), hour: at0, settle: smooth(END_AT - SECTIONS.sea + 0.9, SETTLE_AT, at0), rest: at0 >= SETTLE_AT - 0.02, calm, near: nearV, box, boxK: 0, boxLight: false });
-    }
-    if (isCancelled() || destroyed) {
-      engine.destroy();
-      canvas.remove();
-      return null;
-    }
-    loadStep('first', 2, 2);
-  }
-  html.dataset.flight = 'on';
+  loadStep('first', 1, 2);
+  void document.fonts.ready.then(() => {
+    if (destroyed) return;
+    callouts.measure();
+    scheduleBox();
+    measureHero();
+  });
   // (The first frame's words take their places once the flight is on, and settle a moment later: they are measured then.)
   const heroTimers = [0, 450, 1300].map((ms) => window.setTimeout(measureHero, ms));
 
-  // Start decoding on approach, including a restored scroll or a rail
-  // jump. The same full-size textures are kept for the return trip.
+  // Load on approach in either direction. Leave a wider eviction
+  // margin so a small reversal can't thrash the GPU allocations.
+  let iceResident = true;
   let slabRequested = false;
   let faceRequested = false;
   function approach(s: number) {
-    if (!slabRequested && s >= starts.infiniview - 4) {
+    if (iceResident && s > 4) {
+      engine.setIce(null);
+      iceResident = false;
+    } else if (!iceResident && s < 3) {
+      engine.setIce(ice);
+      iceResident = true;
+    }
+    const slabDistance = Math.abs(s - starts.infiniview - 1);
+    if (slabRequested && slabDistance > 7) {
+      engine.releasePicture('slab');
+      slabRequested = false;
+    } else if (!slabRequested && slabDistance <= 5) {
       slabRequested = true;
       readPicture(root.dataset.slab || '/media/infiniview-hero.webp', img => {
-        if (!destroyed) engine.setSlab(img);
+        if (!destroyed && slabRequested) engine.setSlab(img);
       });
     }
-    if (!boardRequested && s >= starts.bench - 3 && root.dataset.sheet) {
+    const boardDistance = Math.abs(s - starts.bench - 1);
+    if (boardRequested && boardDistance > 7) {
+      engine.releasePicture('sheet');
+      boardRequested = false;
+    } else if (!boardRequested && boardDistance <= 4 && root.dataset.sheet) {
       boardRequested = true;
       void engine.setBoard(aspect);
     }
-    if (!faceRequested && s >= starts.canyon - 4 && root.dataset.face) {
+    const faceDistance = Math.abs(s - starts.canyon - 1);
+    if (faceRequested && faceDistance > 7) {
+      engine.releasePicture('face');
+      faceRequested = false;
+    } else if (!faceRequested && faceDistance <= 5 && root.dataset.face) {
       faceRequested = true;
       readPicture(root.dataset.face, img => {
-        if (!destroyed) engine.setFace(img);
+        if (!destroyed && faceRequested) engine.setFace(img);
       });
     }
   }
@@ -2622,8 +2719,14 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
   document.addEventListener('focusin', revealFocus);
   revealFocus();
 
-  const ro = new ResizeObserver(onResize);
-  ro.observe(document.body);
+  let density = matchMedia(`(resolution: ${viewDpr}dppx)`);
+  const onDensity = () => {
+    density.removeEventListener('change', onDensity);
+    density = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    density.addEventListener('change', onDensity);
+    resizePending = true;
+  };
+  density.addEventListener('change', onDensity);
   window.addEventListener('resize', onResize);
   // (A theme's variants are its own: the engine builds the plan's again for the theme it is in.)
   const onTheme = () => engine.setTheme(themeNow());
@@ -2640,7 +2743,7 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
 
   let canvasVisible = false;
   const offWater = followWater(
-    () => canvasVisible && pictureUp && !mqStill.matches ? { cam, aspect, left: 0, top: 0, width: viewW, height: viewH } : null,
+    () => canvasVisible && pictureUp && !mqStill.matches ? { cam: engine.authored ?? cam, aspect, left: 0, top: 0, width: viewW, height: viewH } : null,
     freeboardAt, engine,
   );
   const visibility = new IntersectionObserver((entries) => {
@@ -2652,7 +2755,7 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
   visibility.observe(canvas);
 
   const placeCaptions = (now: number) => {
-    const span = callouts.frame(cam, aspect, viewW, viewH, sNow);
+    const span = callouts.frame(engine.authored ?? cam, aspect, viewW, viewH, sNow);
     // (It comes in where the captions stand and goes out where they last stood.)
     const dtCap = Math.min(0.1, Math.max(0, (now - capLast) / 1000));
     capLast = now;
@@ -2667,7 +2770,24 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
     return capK;
   };
   const off = onFrame((now) => {
+    if (resizePending && canvasVisible) {
+      resizePending = false;
+      measureView();
+      if (Math.abs(aspect - cutFor) > 0.004) {
+        cutFor = aspect;
+        buildName();
+      }
+      if (boardRequested) void engine.setBoard(aspect);
+    }
+    if (boxPending) {
+      boxPending = false;
+      measureBox();
+    }
     const raw = window.scrollY / unit;
+    if (!streaming && (pictureUp || raw > 0)) {
+      streaming = true;
+      void engine.streamRoute();
+    }
     // Nothing may glide when motion is reduced: each section shows its
     // composed frame, and its words stand with it for the whole of its
     // stretch (they are set for that frame, so nothing is ever hidden).
@@ -2803,13 +2923,22 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
     // The live picture stands over its still once a frame of it is drawn; the entrance begins when the dissolve is done.
     if (!pictureUp && engine.drew) {
       pictureUp = true;
+      loadStep('first', 2, 2);
       html.dataset.picture = '';
       // (The loading sequence ends here: its core leaves with the still, and the page may be scrolled.)
       loadOver();
+      upAt = now;
+      engine.opening = mqStill.matches ? 'over' : 'held';
       void gate.ready.then(() => {
-        enterT0 = performance.now() + (mqStill.matches ? 0 : 440);
+        mayEnter = true;
       });
     }
+    // The entrance waits for the route's programs, so nothing holds a frame once it moves; not for a reader who has
+    // already set off, and not for longer than a slow driver deserves.
+    if (engine.opening === 'held' && mayEnter && now >= upAt + 440 && (engine.routeWarm || s > 0.45 || now > upAt + ENTER_WAIT)) {
+      enterT0 = now;
+      engine.opening = 'playing';
+    } else if (engine.opening === 'playing' && (opened || s > 0.45)) engine.opening = 'over';
   }, 10);
 
   return {
@@ -2831,7 +2960,7 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
       destroyed = true;
       loadDrop();
       off();
-      ro.disconnect();
+      density.removeEventListener('change', onDensity);
       forkWatch.disconnect();
       visibility.disconnect();
       railEl?.removeEventListener('click', onRail);
@@ -2848,6 +2977,7 @@ export async function mountFlight(root: HTMLElement, signal: AbortSignal): Promi
       canvas.remove();
       delete html.dataset.flight;
       delete html.dataset.picture;
+      delete html.dataset.sceneLight;
     },
   };
 }

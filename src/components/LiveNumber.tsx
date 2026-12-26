@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 import { countAt } from '@/lib/count-up';
+import { onFrame } from '@/lib/frame';
 
 interface Props {
   /** The value to show (already max(live, snapshot) on the server). */
@@ -47,26 +48,35 @@ export function LiveNumber({ value, from, source, asOf, what, className, tip = t
     const el = ref.current;
     if (!el || from === value) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let raf = 0;
+    let off: (() => void) | undefined;
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
         const t0 = performance.now();
         const dur = 1100;
-        const step = (now: number) => {
-          const t = (now - t0) / dur;
-          el.innerHTML = cells(countAt(from, value, t));
-          if (t < 1) raf = requestAnimationFrame(step);
-        };
-        raf = requestAnimationFrame(step);
+        const digits = Array.from(el.children);
+        let last = value;
+        off = onFrame(now => {
+          const t = Math.max(0, now - t0) / dur;
+          const n = countAt(from, value, t);
+          if (n !== last) {
+            const text = fmt.format(n).padStart(digits.length, '\u00a0');
+            for (let i = 0; i < digits.length; i++) {
+              const node = digits[i].firstChild!;
+              if (node.nodeValue !== text[i]) node.nodeValue = text[i];
+            }
+            last = n;
+          }
+          if (t >= 1) off?.();
+        });
       },
       { threshold: 0.4 },
     );
     io.observe(el);
     return () => {
       io.disconnect();
-      cancelAnimationFrame(raf);
+      off?.();
     };
   }, [from, value]);
 

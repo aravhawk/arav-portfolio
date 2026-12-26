@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { END_AT } from '@/water/camera';
 import map from '@/water/cost-map.json';
-import { FLOOR, NEAR_FULL, RAMP, REST_FLOOR, REST_SHARE, SETTLE_MS, TRAVEL_SHARE, costAt, easeScale, expect as cost, restPace, travelPace, travelling, type PaceInput } from '@/water/pace';
+import { FLOOR, NEAR_FULL, RAMP, REST_FLOOR, REST_SHARE, SETTLE_MS, TRAVEL_SHARE, costAt, easeScale, expect as cost, lowTenth, restPace, travelPace, travelling, type PaceInput } from '@/water/pace';
 
 /** The owner's display (3456 by 2234 at 120 Hz) on a GPU twice the cost map's; the map's own GPU at 60 Hz; a phone a third as fast. */
 const M5 = (c: number): PaceInput => ({ base: 1000 / 120, mpx: 7.72, cost: c, speed: 0.5, phone: false });
@@ -26,6 +26,15 @@ describe('the cost map', () => {
     }
     expect(costAt(0, false, 1.6)).toBeGreaterThan(0);
     expect(costAt(999, true, 0.5)).toBeGreaterThan(0);
+  });
+});
+
+describe('the device’s speed', () => {
+  it('is not set by a timer that reads long on an idle GPU, nor by a stretch the map overcharges', () => {
+    expect(lowTenth([1.2])).toBe(1.2);
+    const travel = [...Array(20).fill(0.9), ...Array(16).fill(0.42), 0.22, 0.28];
+    expect(lowTenth([0.97, 0.95, 0.92, ...travel])).toBe(0.42);
+    expect(lowTenth([0.22, 0.42, 0.9])).toBe(0.42);
   });
 });
 

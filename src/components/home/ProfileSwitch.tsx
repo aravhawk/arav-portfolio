@@ -21,13 +21,8 @@ export function ProfileSwitch() {
     haptic('selection');
     emit('switch', i);
     setActive(i);
+    // The flight and the band both observe this and run the sluice surge.
     feat.dataset.active = String(i);
-    const w = window.__water;
-    if (w) {
-      const r = feat.getBoundingClientRect();
-      w.engine.splash(r.left + r.width / 2 + window.scrollX, r.top + r.height * 0.2 + window.scrollY, 26, 0.8);
-      w.rebuild();
-    }
   }, []);
 
   const onKey = (e: React.KeyboardEvent, i: number) => {
