@@ -87,18 +87,23 @@ of the same world.
   resolution (`RECONSTRUCT` in `shaders/finish.ts`); it comes back over
   a fifth of a second once the picture has been still 150 ms. How small
   is worked out from a measured map of what a frame costs at each
-  quarter screen (`cost-map.json`) and from this device's speed, measured
-  once behind the still (`calibrate`). The device pixel ratio is capped
+  quarter screen (`cost-map.json`) and from this device's speed, sampled
+  from real frames without waiting (`sampleSpeed`). The device pixel ratio is capped
   at 2 (`src/water/engine.ts`). An inner page's band is not paced.
 - **Programs** (`variants.ts`, `coverFlight`). Five programs cover the
-  current route for each theme. The opening warms the selected theme
-  up to the first real draw of each program. Neighbouring stretches
+  current route for each theme. The opening waits for the lake's alone;
+  the rest stream in behind the live picture (`streamRoute`), and the
+  entrance waits for them (`routeWarm`). Neighbouring stretches
   overlap, and each screen tile picks the cheapest program that contains
   all its subjects. The page keeps that set even when the camera stops.
-  A scene band needs just its own view. The theme switch uses the
+  A scene band needs just its own view, and carves only the part of the
+  river round its station (`carveBed`, `bandY`). The theme switch uses the
   same coverage rule. On a cold switch, wait to draw the new programs
   until the camera settles so scrolling stays responsive. The canvas
-  reports the light it actually shows in `data-light`. The switch and
+  reports the light it actually shows in `data-light`, and `syncInk`
+  repeats it as `data-scene-light` on `<html>` or the band, which the
+  ink's palette reads. (Never `:has()` on a container of the flight:
+  every scrolled word would invalidate it.) The switch and
   the rest of the page follow the requested theme immediately. The
   words over the scene and the section rail keep the palette of the
   visible light until the new lighting dominates the dissolve.
@@ -141,10 +146,9 @@ light, told twice by the same reports:
   write (eased by CSS); nothing runs per frame
   and nothing moves between reports. It is in
   the flight's own script. `__flight.loadLog` keeps every report.
-- `.fl-load` and the grade in `flight.css`: their rules, the hold (the page cannot
-  be scrolled while `data-load` is `cold` or `warm`, so the picture
-  always comes up at the top; `Runtime.tsx` tells the smooth scrolling
-  not to gather a wheel meanwhile), the hand-off (`over`: the core sinks
+- `.fl-load` and the grade in `flight.css`: their rules, the plain sections a
+  reader can already scroll through while the picture is prepared (the
+  page is never held), the hand-off (`over`: the core sinks
   out as the live picture dissolves in, then the entrance runs) and the
   rail's arrival.
 - A step added to `prepare` or `mountFlight` that takes a tenth of a

@@ -19,7 +19,7 @@ export { stillSize };
 type Theme = 'light' | 'dark';
 
 /** One of next.config.ts's `images.qualities`. At the default (75) the snow's grain and the ice's strata are smoothed away. */
-const STILL_QUALITY = 90;
+const STILL_QUALITY = 85;
 
 export const stillSrc = (scene: string, shape: Shape, theme: Theme) => `/media/scenes/${scene}-${shape}-${theme}.webp`;
 

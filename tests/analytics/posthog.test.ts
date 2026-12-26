@@ -57,17 +57,19 @@ describe('with a token and the host', () => {
     expect(setup.options.api_host.startsWith('/')).toBe(true);
     expect(setup.options.ui_host).toBe('https://us.posthog.com');
   });
-  it('uses the current defaults and the full client feature set', () => {
+  it('reports page health without observing pointer traffic or recording scene mutations', () => {
     expect(setup.options.defaults).toBe(POSTHOG_DEFAULTS);
     expect(POSTHOG_DEFAULTS).toBe('2026-08-30');
     expect(setup.options).toMatchObject({
       capture_pageview: 'history_change',
       capture_pageleave: true,
-      autocapture: true,
+      autocapture: false,
+      rageclick: false,
+      capture_dead_clicks: false,
       capture_exceptions: true,
-      enable_heatmaps: true,
+      enable_heatmaps: false,
       capture_performance: { web_vitals: true },
-      disable_session_recording: false,
+      disable_session_recording: true,
       session_recording: { maskAllInputs: true },
     });
   });

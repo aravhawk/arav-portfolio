@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { strokeForce } from '@/water/engine';
 import { WAVE_C2, WAVE_NU } from '@/water/shaders/sim';
+
+describe('stroke forcing', () => {
+  it('spends the same impulse per second across render rates', () => {
+    for (const hz of [30, 40, 60, 120]) {
+      const force = strokeForce(700 / hz, 0, 700, 0, 1 / hz);
+      expect(force.push * hz).toBeCloseTo(0.22 * 60, 8);
+    }
+  });
+
+  it('rejects stale sideways velocity at a corner and bounds a fast diagonal', () => {
+    expect(strokeForce(0, 12, 8000, 0, 1 / 60)).toEqual({ speed: 0, push: 0 });
+    expect(strokeForce(0, 0, 1, 1, 1 / 60)).toEqual({ speed: 0, push: 0 });
+    expect(strokeForce(6, 8, 8000, 500, 1 / 60).speed).toBe(900);
+  });
+});
 
 /**
  * The surface is an explicit wave equation on a grid. Past its stability

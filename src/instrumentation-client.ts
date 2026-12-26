@@ -8,7 +8,7 @@
  * With one, the SDK is fetched as its own chunk once the page has loaded and
  * the browser is idle, so it never competes with the first frame, the fonts or
  * the scene. Pageviews (App Router navigations included), pageleave,
- * autocapture, heatmaps, web vitals, exceptions and session replay come from
+ * web vitals and exceptions come from
  * the SDK; the site's own link events come from the listener below, and the
  * home page's stations from StationAnalytics.
  */
@@ -44,10 +44,25 @@ async function start(config: NonNullable<typeof setup>) {
 }
 
 if (setup && typeof window !== 'undefined') {
-  const go = () => {
+  const schedule = () => {
     const run = () => void start(setup).catch(() => setAnalyticsClient(null));
     if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 });
     else setTimeout(run, 1);
+  };
+  const go = () => {
+    const root = document.documentElement;
+    const waiting = () => location.pathname === '/' && !root.hasAttribute('data-picture') && root.dataset.flight !== 'off';
+    if (!waiting()) return schedule();
+    // Observe just the loading handoff. A stalled worker, a route
+    // change or a WebGL fallback must also release instrumentation.
+    const done = () => {
+      observer.disconnect();
+      window.clearTimeout(timeout);
+      schedule();
+    };
+    const observer = new MutationObserver(() => { if (!waiting()) done(); });
+    const timeout = window.setTimeout(done, 30000);
+    observer.observe(root, { attributeFilter: ['data-picture', 'data-flight', 'data-load'] });
   };
   if (document.readyState === 'complete') go();
   else window.addEventListener('load', go, { once: true });

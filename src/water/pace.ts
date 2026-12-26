@@ -115,6 +115,16 @@ export function expect(i: PaceInput, scale: number, lean: number): number {
   return p.fixed + p.scene * scale * scale + (scale < 1 ? i.speed * RECONSTRUCT_MS * i.mpx : 0);
 }
 
+/**
+ * The device's speed from timed frames, each as a share of what the reference takes: the low tenth of them, and never
+ * the very lowest. (A lightly loaded GPU slows its clock and reads up to twice as long, so the middle says too little of
+ * the device. The few lowest are places where the map charges too much: the end of the melt, the vault's mouth.)
+ */
+export function lowTenth(readings: number[]): number {
+  const r = [...readings].sort((x, y) => x - y);
+  return Math.min(12, Math.max(0.15, r[Math.min(r.length - 1, Math.max(1, Math.floor(r.length / 10)))]));
+}
+
 /** The pace while the camera travels. */
 export function travelPace(i: PaceInput): Pace {
   const floor = i.phone ? FLOOR.phone : FLOOR.desktop;

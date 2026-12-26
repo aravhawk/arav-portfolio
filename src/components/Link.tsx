@@ -1,9 +1,7 @@
 'use client';
 
 import NextLink from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useSyncExternalStore, type ComponentProps } from 'react';
-import { isCalm, onCalm } from '@/lib/calm';
+import type { ComponentProps } from 'react';
 
 type Props = Omit<ComponentProps<typeof NextLink>, 'prefetch' | 'href'> & {
   href: string;
@@ -20,37 +18,12 @@ type Props = Omit<ComponentProps<typeof NextLink>, 'prefetch' | 'href'> & {
   ahead?: 'calm' | 'intent';
 };
 
-const never = () => false;
-
 /**
  * The site's link between its own pages: next/link, with the fetching ahead
  * held back until it cannot compete with the page being read.
  */
-export function Link({ ahead = 'calm', href, onPointerEnter, onTouchStart, onFocus, ...rest }: Props) {
-  const calm = useSyncExternalStore(onCalm, isCalm, never);
-  const router = useRouter();
-  const auto = ahead === 'calm' && calm;
-  // (Reaching for a link fetches its page at once, whatever the page is doing: the reader is about to need it.)
-  const reach = () => {
-    if (!auto) router.prefetch(href);
-  };
-  return (
-    <NextLink
-      {...rest}
-      href={href}
-      prefetch={auto ? null : false}
-      onPointerEnter={(e) => {
-        reach();
-        onPointerEnter?.(e);
-      }}
-      onTouchStart={(e) => {
-        reach();
-        onTouchStart?.(e);
-      }}
-      onFocus={(e) => {
-        reach();
-        onFocus?.(e);
-      }}
-    />
-  );
+export function Link({ ahead, ...props }: Props) {
+  // (No hooks: one listener in Runtime.tsx fetches ahead for them all. Only the exception is marked, since an attribute
+  // on every link is paid for in every page's HTML.)
+  return <NextLink {...props} data-ahead={ahead === 'intent' ? ahead : undefined} prefetch={false} />;
 }

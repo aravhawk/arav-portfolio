@@ -125,6 +125,11 @@ For anything that follows the pointer or a drag: critically damped
 frame rate. The camera follows smoothed scroll through the same
 spring.
 
+The pointer moves the eye by a few hundredths of a degree and nothing
+else in the frame: a press belongs to the water and never kicks the
+camera, and entering a link holds the eye where it is
+(`WaterResponse`, `followWater`).
+
 ## Words
 
 A block of words builds in steps as its station composes, each piece
@@ -155,8 +160,8 @@ rest:
 | first paint | on a first visit the still under the blue-hour grade, the name, the first words, and the readout over them | no entrance: it is the first paint |
 | each piece of a step done | the large figure and the label name the step in hand | text only, nothing between reports |
 | each step done (and each of the long step's six pieces) | the grade lifts by that share of the wait; at the last it is nothing | its opacity set once, eased over 700 ms by CSS: about a dozen states |
-| the picture is up | the core, whole, sinks 10 px and fades (300 ms, after 160 ms) while the canvas dissolves in (420 ms); the page can be scrolled | `data-load='over'` |
-| 440 ms later | the eye settles and the light arrives (2.4 s, `ENTER`) | the engine |
+| the picture is up | the core, whole, sinks 10 px and fades (300 ms, after 160 ms) while the canvas dissolves in (420 ms) | `data-load='over'` |
+| 440 ms later, and once the route's programs are drawn (at once on a return; up to 6 s on a first visit) | the eye settles and the light arrives (2.4 s, `ENTER`) | the engine |
 | 520 ms after the flight is on | the rail comes in from its edge (520 ms) | `fl-rail-in` |
 
 Rules: the sequence is made of discrete states that are right whenever

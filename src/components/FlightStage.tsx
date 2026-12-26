@@ -92,6 +92,7 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
           }
           handle = h;
           if (h.engine.gl.isContextLost()) return lost();
+          h.engine.onUnavailable = lost;
           h.engine.canvas.addEventListener('webglcontextlost', lost);
           if (media.matches) plain();
           window.__flight = h;
@@ -105,11 +106,9 @@ export function FlightStage({ posters, slab, sheet, tribs, cols, face }: { poste
         });
     };
     media.addEventListener('change', sync);
-    const idle = window.requestIdleCallback ? window.requestIdleCallback(sync, { timeout: 600 }) : window.setTimeout(sync, 60);
+    sync();
     return () => {
       controller.abort();
-      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
-      else window.clearTimeout(idle);
       media.removeEventListener('change', sync);
       if (!handle) stopLoading?.();
       window.clearTimeout(window.__flightWait?.timer);

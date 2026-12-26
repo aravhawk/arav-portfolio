@@ -58,9 +58,6 @@ function firstPaint(): Promise<void> {
   return painted;
 }
 
-let calm = false;
-const watchers = new Set<() => void>();
-
 /**
  * Run `fn` at the first idle moment after the page's first frame. Returns a
  * function that calls it off.
@@ -72,10 +69,6 @@ export function whenCalm(fn: () => void, timeout = 500): () => void {
     if (cancelled) return;
     const run = () => {
       if (cancelled) return;
-      if (!calm) {
-        calm = true;
-        watchers.forEach((w) => w());
-      }
       fn();
     };
     idle = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout }) : window.setTimeout(run, 40);
@@ -84,17 +77,5 @@ export function whenCalm(fn: () => void, timeout = 500): () => void {
     cancelled = true;
     if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
     else window.clearTimeout(idle);
-  };
-}
-
-/** Has the page reached its first calm moment? (For useSyncExternalStore: false on the server and until then.) */
-export const isCalm = () => calm;
-export function onCalm(watch: () => void): () => void {
-  watchers.add(watch);
-  // (Whoever asks starts the wait, so a page with links and nothing else still gets there.)
-  const off = calm ? () => {} : whenCalm(() => {});
-  return () => {
-    watchers.delete(watch);
-    off();
   };
 }

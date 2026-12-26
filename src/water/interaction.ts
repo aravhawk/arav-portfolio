@@ -7,19 +7,20 @@ export function waterHit(cam: Basis, x: number, y: number, aspect: number, heigh
   if (d[2] > -0.0006 || height <= 0) return null;
   const landY = cam.pos[1] + d[1] * cam.pos[2] / -d[2];
   const t = (cam.pos[2] + depth(landY)) / -d[2];
+  if (t <= 0 || t > 12000) return null;
   const along = Math.hypot(d[0], d[1]) || 1;
   const z = t * (d[0] * cam.f[0] + d[1] * cam.f[1] + d[2] * cam.f[2]);
   return {
     x: cam.pos[0] + t * d[0], y: cam.pos[1] + t * d[1],
-    reach: 15 * z * (2 * cam.tan / height),
-    dx: d[0] / along, dy: d[1] / along, dip: -d[2],
+    reach: Math.min(180, 15 * z * (2 * cam.tan / height)),
+    dx: d[0] / along, dy: d[1] / along, dip: Math.max(0.14, -d[2]),
   };
 }
 
 export type WaterHit = NonNullable<ReturnType<typeof waterHit>>;
 
 /** Measured in seconds of the flight clock and CSS pixels at contact. */
-export const WAKE = { count: 6, life: 1.65, spacing: 0.085, minRadius: 10 } as const;
+export const WAKE = { count: 8, life: 1.65, spacing: 0.085, minRadius: 10 } as const;
 
 interface Impulse extends WaterHit {
   at: number;
@@ -44,14 +45,10 @@ export class WaterResponse {
   y = 0;
 
   aim(x: number, y: number, press = false) {
+    // Presses belong to the water. Only tracking moves the eye.
+    if (press) return;
     this.aimX = x * 2 - 1;
     this.aimY = 1 - y * 2;
-    // A tap can start and end between frames. Give the spring a little
-    // velocity so a quick touch still draws a response from the light.
-    if (press) {
-      this.vx = 0.5 * this.vx + 5 * this.aimX;
-      this.vy = 0.5 * this.vy + 5 * this.aimY + 1.5;
-    }
   }
 
   stir(hit: WaterHit, time: number, press: boolean) {
@@ -61,7 +58,11 @@ export class WaterResponse {
       const step = Math.hypot(hit.x - prev.x, hit.y - prev.y);
       if (gap < WAKE.spacing || (gap < 0.42 && step < Math.max(3, hit.reach * 0.38))) return;
     }
-    if (this.rings.length >= WAKE.count) this.rings.shift();
+    if (this.rings.length >= WAKE.count) {
+      const energy = (r: Impulse) => r.strength * Math.max(0, 1 - (time - r.at) / WAKE.life) ** 2;
+      const weakest = this.rings.reduce((a, b) => energy(a) <= energy(b) ? a : b);
+      this.rings.splice(this.rings.indexOf(weakest), 1);
+    }
     this.rings.push({ ...hit, at: time, strength: press ? 1 : 0.44 });
   }
 
@@ -78,12 +79,8 @@ export class WaterResponse {
       this.waves[k + 3] = age;
       this.axes[k] = r.dx;
       this.axes[k + 1] = r.dy;
-      this.axes[k + 2] = 1 - Math.max(0.045, r.dip);
-      // Fade the tail of a continuous stroke before recycling its slot.
-      const tail = i === 0 && this.rings.length === WAKE.count
-        ? Math.max(0, 1 - (time - this.rings[WAKE.count - 1].at) / WAKE.spacing)
-        : 1;
-      this.axes[k + 3] = r.strength * (1 - age / WAKE.life) ** 2 * tail;
+      this.axes[k + 2] = 1 - Math.max(0.14, r.dip);
+      this.axes[k + 3] = r.strength * (1 - age / WAKE.life) ** 2;
     }
     return this.rings.length;
   }
@@ -111,7 +108,7 @@ export class WaterResponse {
     const p = pose.pos;
     const focus = Math.hypot(p[0] - pose.aim[0], p[1] - pose.aim[1], p[2] - pose.aim[2]);
     const span = Math.min(focus, p[2] * 4) * 2 * b.tan;
-    const shift = (k: number) => span * (0.006 * this.x * b.r[k] + 0.0035 * this.y * b.u[k]);
+    const shift = (k: number) => span * (0.0006 * this.x * b.r[k] + 0.00035 * this.y * b.u[k]);
     return basisOf({ ...pose, pos: [p[0] + shift(0), p[1] + shift(1), p[2] + shift(2)] });
   }
 }
@@ -127,6 +124,7 @@ interface View {
 
 interface Contact {
   point(x: number, y: number, hit: WaterHit | null, press: boolean): void;
+  pointerLeave(): void;
   leave(): void;
 }
 
@@ -141,7 +139,8 @@ export function followWater(view: () => View | null, depth: (y: number) => numbe
   };
   const point = (e: PointerEvent) => {
     if (!e.isPrimary || (e.type === 'pointerdown' && e.button !== 0)) return;
-    if (e.target instanceof Element && e.target.closest('a,button,input,textarea,select,dialog,[role="button"],[contenteditable]')) return leave();
+    // A projected link must not move away when the pointer enters it.
+    if (e.target instanceof Element && e.target.closest('a,button,input,textarea,select,dialog,[role="button"],[role="radio"],[contenteditable]')) return contact.pointerLeave();
     const v = view();
     if (!v || v.width <= 0 || v.height <= 0) return leave();
     const x = (e.clientX - v.left) / v.width;
@@ -161,6 +160,7 @@ export function followWater(view: () => View | null, depth: (y: number) => numbe
   window.addEventListener('pointerup', end, options);
   window.addEventListener('pointercancel', end, options);
   document.addEventListener('pointerleave', end, options);
+  window.addEventListener('pointerout', e => { if (e.relatedTarget === null) end(e); }, options);
   window.addEventListener('blur', leave, options);
   document.addEventListener('visibilitychange', leave, options);
   return () => {
