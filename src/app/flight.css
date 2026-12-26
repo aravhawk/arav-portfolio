@@ -624,8 +624,12 @@ html[data-hero-words] .fl-hero-words .fl-intro {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  display: none;
+  /* Keep the clipped heading in the accessibility tree even when the canvas owns the picture. */
+  display: contents;
   background: #dfeaf1;
+}
+html[data-scripted]:not([data-flight='off']) .fl-lake .fl-poster {
+  display: none;
 }
 :root[data-theme='dark'] .fl-lake {
   background: #0a1422;
@@ -701,10 +705,11 @@ html[data-picture] .flight-root > .fl-poster {
 .fl .fl-still {
   display: none;
 }
-/* (The picture cuts the name from this heading's own face: see buildName in flight.ts.) */
-.fl .fl-name {
-  font-family: var(--f-ice), var(--font-display);
-  font-weight: 800;
+/* Only fetch the ice face when the heading is visible. */
+@media print, (forced-colors: active) {
+  .fl .fl-name {
+    font-family: var(--f-ice), var(--font-display);
+  }
 }
 
 @media (max-width: 720px), (max-aspect-ratio: 9/10) {

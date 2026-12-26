@@ -18,7 +18,6 @@ import { LOAD_KEY, LOAD_STEPS, type LoadId } from './load-steps';
 let at = -1;
 let part = 0;
 let over = true;
-let dog = 0;
 let says: HTMLElement | null = null;
 let count: HTMLElement | null = null;
 let piece: HTMLElement | null = null;
@@ -42,14 +41,14 @@ function grade(to: number) {
 
 /** Let the page go: the sequence is not shown and the page scrolls. */
 function release() {
-  window.clearTimeout(dog);
+  window.clearTimeout(window.__flightWait?.timer);
   html().removeAttribute('data-load');
   html().style.removeProperty('--fl-grade');
 }
 
 /** The flight's script has arrived and begins its work. */
 export function loadBegin() {
-  (window as unknown as { __flLoad?: boolean }).__flLoad = true;
+  window.clearTimeout(window.__flightWait?.timer);
   at = -1;
   part = 0;
   over = html().dataset.load === undefined;
@@ -81,15 +80,21 @@ export function loadStep(id: LoadId, k = 0, n = 1) {
   at = i;
   part = done;
   // (If nothing more is reported for a long while, something has failed without saying so: the page is let go.)
-  window.clearTimeout(dog);
-  dog = window.setTimeout(release, 15000);
+  const wait = window.__flightWait;
+  if (wait) {
+    window.clearTimeout(wait.timer);
+    wait.timer = window.setTimeout(() => {
+      wait.expire();
+      loadDrop();
+    }, 15000);
+  }
 }
 
 /** The picture is up: the grade is gone, the readout leaves with the still, and the page is the reader's. */
 export function loadOver() {
   if (over) return;
   over = true;
-  window.clearTimeout(dog);
+  window.clearTimeout(window.__flightWait?.timer);
   grade(0);
   html().setAttribute('data-load', 'over');
   try {

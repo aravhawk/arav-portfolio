@@ -26,6 +26,13 @@ export const LOAD_KEY = 'fl-built';
 /** Match the media queries that hide the flight canvas in flight.css. */
 export const PLAIN_VIEW = 'print, (forced-colors: active)';
 
+declare global {
+  interface Window {
+    /** The inline poster script and the renderer share one deadline per visit. */
+    __flightWait?: { timer: number; expire: () => void; expired: boolean };
+  }
+}
+
 /**
  * Arm the sequence: self-contained, so it can be written into the page as text and run before the first paint.
  * `cold` is a first visit (the core is in the first paint); `warm` is a reader who has been here, whose wait is
@@ -42,7 +49,17 @@ export function armLoad(key: string) {
     // No storage: a first visit.
   }
   d.setAttribute('data-load', seen ? 'warm' : 'cold');
-  setTimeout(function () {
-    if (!(window as unknown as { __flLoad?: boolean }).__flLoad) d.removeAttribute('data-load');
-  }, 10000);
+  window.clearTimeout(window.__flightWait?.timer);
+  const wait = {
+    timer: 0,
+    expired: false,
+    expire() {
+      if (!d.hasAttribute('data-load')) return;
+      wait.expired = true;
+      d.dataset.flight = 'off';
+      d.removeAttribute('data-load');
+    },
+  };
+  window.__flightWait = wait;
+  wait.timer = window.setTimeout(wait.expire, 10000);
 }
