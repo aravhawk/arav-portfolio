@@ -142,7 +142,11 @@ function toggle(instant: boolean) {
     /* private mode: the choice lasts for this page */
   }
   if (on) start();
-  else void mod?.then((m) => m.soundOff()).catch(() => {});
+  else {
+    // Until the synth is ready there is no mix to fade, and its import may still be pending.
+    if (!ready) void ctx?.suspend().catch(() => {});
+    void mod?.then((m) => m.soundOff()).catch(() => {});
+  }
   sync();
 }
 
