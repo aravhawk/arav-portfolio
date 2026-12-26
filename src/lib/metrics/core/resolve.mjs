@@ -145,8 +145,12 @@ export function resolveOllama(previous, result, { config, force }, note) {
  */
 export function resolveNpm(previous, result, { config, force }, note) {
   const data = unwrap(result, note);
-  const stale = { live: false, asOf: previous.retrievedAt };
-  if (!data) return { section: previous, allTime: stale, lastMonth: stale };
+  const stale = {
+    section: previous,
+    allTime: { live: false, asOf: previous.asOf?.allTime ?? previous.retrievedAt },
+    lastMonth: { live: false, asOf: previous.asOf?.lastMonth ?? previous.retrievedAt },
+  };
+  if (!data) return stale;
   data.errors.forEach(note);
 
   let allTimeLive = config.npmPackages.length > 0;
@@ -181,7 +185,7 @@ export function resolveNpm(previous, result, { config, force }, note) {
   const allTimeTotal = packages.reduce((sum, entry) => sum + entry.allTime, 0);
   if (!isPositiveInteger(allTimeTotal)) {
     note('no package has a readable download count');
-    return { section: previous, allTime: stale, lastMonth: stale };
+    return stale;
   }
   const monthSum = packages.reduce((sum, entry) => sum + entry.lastMonth, 0);
   const month = pickRolling(lastMonthLive ? monthSum : null, previous.lastMonth);
@@ -192,10 +196,14 @@ export function resolveNpm(previous, result, { config, force }, note) {
   // Not cumulative: live when valid, otherwise the best last-known figure.
   const lastMonthTotal = month.live ? monthSum : isPositiveInteger(monthSum) ? monthSum : previous.lastMonth;
 
-  const bothLive = allTimeLive && lastMonthLive;
+  // A partial refresh can advance one count without confirming its neighbour.
+  const asOf = {
+    allTime: allTimeLive ? data.fetchedAt : stale.allTime.asOf,
+    lastMonth: lastMonthLive ? data.fetchedAt : stale.lastMonth.asOf,
+  };
   return {
     section: {
-      retrievedAt: bothLive ? data.fetchedAt : previous.retrievedAt,
+      ...(asOf.allTime === asOf.lastMonth ? { retrievedAt: asOf.allTime } : { retrievedAt: previous.retrievedAt, asOf }),
       source: packages.length === 1 ? packages[0].url : config.npmProfileUrl,
       endpoints: [
         'https://api.npmjs.org/downloads/range/<start>:<end>/<package>',
@@ -205,8 +213,8 @@ export function resolveNpm(previous, result, { config, force }, note) {
       lastMonth: lastMonthTotal,
       packages,
     },
-    allTime: { live: allTimeLive, asOf: allTimeLive ? data.fetchedAt : previous.retrievedAt },
-    lastMonth: { live: lastMonthLive, asOf: lastMonthLive ? data.fetchedAt : previous.retrievedAt },
+    allTime: { live: allTimeLive, asOf: asOf.allTime },
+    lastMonth: { live: lastMonthLive, asOf: asOf.lastMonth },
   };
 }
 
@@ -336,9 +344,13 @@ export function resolveMergedPrs(previous, result, { config, force }, note) {
   const upstream = upstreamPick.value ?? baseline;
   const total = totalPick.value ?? previous.total;
   const fetchedAt = data ? data.fetchedAt : previous.retrievedAt;
+  const asOf = {
+    upstream: upstreamPick.live ? fetchedAt : previous.asOf?.upstream ?? previous.retrievedAt,
+    total: totalPick.live ? fetchedAt : previous.asOf?.total ?? previous.retrievedAt,
+  };
   return {
     section: {
-      retrievedAt: upstreamPick.live && totalPick.live ? fetchedAt : previous.retrievedAt,
+      ...(asOf.upstream === asOf.total ? { retrievedAt: asOf.upstream } : { retrievedAt: previous.retrievedAt, asOf }),
       source: prSearchWebUrl(query),
       totalSource: prSearchWebUrl(totalQuery),
       endpoints: ['https://api.github.com/search/issues?q=<query>&per_page=100'],
@@ -350,8 +362,8 @@ export function resolveMergedPrs(previous, result, { config, force }, note) {
       total,
       ledger,
     },
-    upstream: { live: upstreamPick.live, asOf: upstreamPick.live ? fetchedAt : previous.retrievedAt },
-    total: { live: totalPick.live, asOf: totalPick.live ? fetchedAt : previous.retrievedAt },
+    upstream: { live: upstreamPick.live, asOf: asOf.upstream },
+    total: { live: totalPick.live, asOf: asOf.total },
   };
 }
 
@@ -419,11 +431,11 @@ export function snapshotStatus(snapshot) {
   const stale = (asOf) => ({ live: false, asOf });
   return {
     ollama: stale(snapshot.ollama.retrievedAt),
-    npmAllTime: stale(snapshot.npm.retrievedAt),
-    npmLastMonth: stale(snapshot.npm.retrievedAt),
+    npmAllTime: stale(snapshot.npm.asOf?.allTime ?? snapshot.npm.retrievedAt),
+    npmLastMonth: stale(snapshot.npm.asOf?.lastMonth ?? snapshot.npm.retrievedAt),
     contributions: stale(snapshot.contributions.retrievedAt),
-    upstreamPrs: stale(snapshot.mergedPrs.retrievedAt),
-    totalPrs: stale(snapshot.mergedPrs.retrievedAt),
+    upstreamPrs: stale(snapshot.mergedPrs.asOf?.upstream ?? snapshot.mergedPrs.retrievedAt),
+    totalPrs: stale(snapshot.mergedPrs.asOf?.total ?? snapshot.mergedPrs.retrievedAt),
   };
 }
 

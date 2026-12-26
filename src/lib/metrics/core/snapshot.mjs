@@ -73,6 +73,9 @@ export function snapshotProblems(value) {
 
   expect(isPositiveInteger(npm.allTime), 'npm.allTime must be a positive integer');
   expect(isPositiveInteger(npm.lastMonth), 'npm.lastMonth must be a positive integer');
+  if (npm.asOf !== undefined) {
+    expect(isIsoTime(npm.asOf?.allTime) && isIsoTime(npm.asOf?.lastMonth), 'npm.asOf must date both counts');
+  }
   expect(Array.isArray(npm.packages) && npm.packages.length > 0, 'npm.packages must not be empty');
   let downloads = 0;
   for (const entry of Array.isArray(npm.packages) ? npm.packages : []) {
@@ -103,6 +106,9 @@ export function snapshotProblems(value) {
 
   expect(isPositiveInteger(mergedPrs.upstream), 'mergedPrs.upstream must be a positive integer');
   expect(isPositiveInteger(mergedPrs.total), 'mergedPrs.total must be a positive integer');
+  if (mergedPrs.asOf !== undefined) {
+    expect(isIsoTime(mergedPrs.asOf?.upstream) && isIsoTime(mergedPrs.asOf?.total), 'mergedPrs.asOf must date both counts');
+  }
   expect(isUrl(mergedPrs.totalSource), 'mergedPrs.totalSource must be a URL');
   expect(typeof mergedPrs.query === 'string' && typeof mergedPrs.totalQuery === 'string', 'mergedPrs queries are missing');
   expect(
