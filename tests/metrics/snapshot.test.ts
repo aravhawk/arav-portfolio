@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { METRICS_CONFIG } from '@/lib/metrics/config';
-import { isExcludedRepo } from '@/lib/metrics/core/github-prs.mjs';
+import { countByRepo, isExcludedRepo } from '@/lib/metrics/core/github-prs.mjs';
 import { assertSnapshot, emptySnapshot, snapshotProblems } from '@/lib/metrics/core/snapshot.mjs';
 
-import { makeSnapshot } from './helpers';
+import { fixture, LEDGER, makeSnapshot } from './helpers';
 
 const committed: unknown = JSON.parse(
   readFileSync(fileURLToPath(new URL('../../content/metrics.snapshot.json', import.meta.url)), 'utf8'),
@@ -42,17 +42,32 @@ describe('content/metrics.snapshot.json', () => {
     expect(committed.mergedPrs.query).toContain('-repo:Kanishksasi/Investo');
   });
 
-  it('counts the seven repositories in the committed ledger', () => {
+  it('counts every repository in the current ledger against its public PR URLs', () => {
     assertSnapshot(committed);
-    const repos = new Map<string, number>();
-    for (const entry of committed.mergedPrs.ledger) repos.set(entry.repo, (repos.get(entry.repo) ?? 0) + 1);
+    const { ledger, upstream } = committed.mergedPrs;
+    const expected = new Map<string, number>();
+    for (const entry of ledger) {
+      expect(entry.url).toBe(`https://github.com/${entry.repo}/pull/${entry.number}`);
+      const repo = new URL(entry.url).pathname.split('/').slice(1, 3).join('/');
+      expected.set(repo, (expected.get(repo) ?? 0) + 1);
+    }
+    expect(new Map(countByRepo(ledger).map(({ repo, count }) => [repo, count]))).toEqual(expected);
+    expect(upstream).toBeGreaterThanOrEqual(15);
+  });
+
+  it('counts the seven repositories in the December 21 ledger', () => {
+    // A complete refresh can add repositories and remove ones that went private.
+    const entries: { repo: string; number: number }[] = JSON.parse(fixture('ledger-2026-12-21.json'));
+    const ledger = entries.map(({ repo, number }) => ({
+      ...LEDGER[0], repo, number, url: `https://github.com/${repo}/pull/${number}`,
+    }));
+    const repos = new Map(countByRepo(ledger).map(({ repo, count }) => [repo, count]));
     expect([...repos.keys()].sort()).toEqual(
       ['AJDSBS/tonyStark', 'Kilo-Org/kilocode', 'devMEremenko/XcodeBenchmark', 'fakerybakery/openbridge', 'jainara-git/t3code', 'junhoyeo/tokscale', 'pingdotgg/t3code'].sort(),
     );
     expect(repos.get('pingdotgg/t3code')).toBeGreaterThanOrEqual(9);
     expect(repos.get('junhoyeo/tokscale')).toBeGreaterThanOrEqual(3);
     expect(repos.get('jainara-git/t3code')).toBe(1);
-    expect(committed.mergedPrs.upstream).toBeGreaterThanOrEqual(15);
   });
 });
 
