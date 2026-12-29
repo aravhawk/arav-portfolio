@@ -39,6 +39,7 @@ src/lib/metrics/
     format.mjs        formatAsOf, formatCount (also safe in client components)
 content/metrics.snapshot.json   committed last-known-good values
 scripts/refresh-metrics.mts     rewrites the snapshot
+scripts/publish-metrics.mts     opens and merges the snapshot PR on main runs
 .github/workflows/refresh-metrics.yml   runs the script every Monday
 tests/metrics/                  unit tests and trimmed fixtures
 ```
@@ -161,7 +162,7 @@ node scripts/refresh-metrics.mts --dry-run   # print what would change, write no
 node scripts/refresh-metrics.mts --force     # accept live values lower than the snapshot
 ```
 
-It needs no install: Node 24 runs it directly, including `config.ts`.
+Node 26 runs the script and `config.ts` directly without an install.
 `src/lib/metrics/package.json` exists only to mark that folder as ES modules,
 which is what lets plain `node` load `config.ts` without a warning. Keep
 `config.ts` free of imports and of TypeScript syntax that needs compiling
@@ -177,23 +178,34 @@ the higher snapshot value and reports that source as not refreshed.
 
 ### The weekly Action
 
-`.github/workflows/refresh-metrics.yml` runs every Monday at 11:00 UTC and on
-manual dispatch. It runs the script and, only if the snapshot file changed,
-makes one signed-off commit to `main`:
-`chore(metrics): weekly snapshot refresh`.
+`.github/workflows/refresh-metrics.yml` runs on Mondays at 11:00 UTC and on
+manual dispatch. Scheduled runs and manual runs from `main` publish changes.
+To test another branch, dispatch from that branch. It checks out the selected
+ref and runs the collector with `--dry-run`, without writing, pushing or
+opening a PR. The `refresh-metrics` concurrency group serializes runs.
 
-- It uses the built-in `GITHUB_TOKEN` with `contents: write`. No new secrets,
-  no personal access tokens.
-- Only `actions/checkout` and `actions/setup-node` are used, pinned by full
-  commit SHA.
-- A concurrency group keeps runs from overlapping, and there is never more
-  than one commit per run.
-- Commits made by the Action are bot commits and are exempt from the repo's
-  SSH-signing rule.
-- It only starts running once the branch is merged, because GitHub runs
-  scheduled workflows from the default branch.
-- If a source could not be refreshed, the run still commits what did refresh
-  and then ends red, naming the source, so a broken parser is noticed.
+On `main`, an unchanged snapshot ends publication without a commit. Otherwise
+`scripts/publish-metrics.mts` creates `metrics/snapshot-<run ID>-<attempt>`.
+The bot signs off one commit, `chore(metrics): weekly snapshot refresh`, with
+`git commit -s`. Bot commits are exempt from the site's SSH-signing rule.
+The script pushes only that branch and opens a PR against `main`. It checks
+the base, branch, exact head SHA and that the sole changed file is
+`content/metrics.snapshot.json`. It uses `gh pr merge --merge --match-head-commit`
+for a regular merge commit. After GitHub confirms the merge it deletes the
+run's branch only if it still points at that commit. A failed merge leaves
+the branch and PR available for inspection.
+
+The repository must allow Actions to create and approve pull requests.
+The workflow uses only the built-in `GITHUB_TOKEN`, with `contents: write`
+and `pull-requests: write`, and SHA-pinned `actions/checkout` and
+`actions/setup-node`. The rule on `main` requires a PR with zero approvals
+and no required checks. The bot never approves its own PR or bypasses rules.
+Revisit publication before requiring checks or reviews. Token-created PRs
+cannot rely on unattended follow-up workflows.
+
+If some sources fail, the run publishes the validated readings first, keeps
+the previous values for the failures, then ends red and names those sources.
+If all four fail, collection stops before publication.
 
 ## How to
 
@@ -271,7 +283,9 @@ have done".
 - validation and fallback with a mocked `fetch`: finite integer, greater than
   zero, at least 0.9 times the snapshot, `max(live, snapshot)`, fallback on
   failure, and one source failing while the others stay live
-- the committed snapshot is well formed
+- the committed snapshot is well formed and its repository counts match the PR URLs
+- publication against a local Git remote with simulated GitHub CLI responses,
+  including unchanged snapshots, non-main runs and unexpected PR changes
 
 The fixtures in `tests/metrics/fixtures/` are real responses trimmed to the
 fragments the parsers read.

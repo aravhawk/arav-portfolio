@@ -12,7 +12,7 @@ name: Refresh metrics snapshot
 #   repo's SSH-signing rule. They are signed off instead (git commit -s).
 # - No extra secrets, no personal access tokens, and no third-party actions:
 #   only actions/checkout and actions/setup-node, pinned by full commit SHA.
-# - At most one commit per run, and only when the snapshot file changed.
+# - Only main runs can publish, through a single-file pull request.
 
 on:
   schedule:
@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 # Runs never overlap: a second run waits for the first to finish.
 concurrency:
@@ -33,10 +34,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out main
+      - name: Check out the selected ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.ref }}
+          persist-credentials: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -50,25 +52,23 @@ jobs:
       - name: Refresh the snapshot from the live sources
         id: refresh
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/refresh-metrics.mts
-
-      - name: Commit the snapshot if it changed
+          GITHUB_TOKEN: ${{ github.ref == 'refs/heads/main' && github.token || '' }}
         run: |
-          if git diff --quiet -- content/metrics.snapshot.json; then
-            echo "Snapshot unchanged, nothing to commit."
-            exit 0
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            node scripts/refresh-metrics.mts
+          else
+            node scripts/refresh-metrics.mts --dry-run
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add content/metrics.snapshot.json
-          git commit -s -m "chore(metrics): weekly snapshot refresh"
-          git push origin HEAD:main
 
-      # Runs after the commit, so whatever did refresh is saved, and the run
-      # still shows up red when a source could not be read.
+      - name: Publish the snapshot through a pull request
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/publish-metrics.mts
+
+      # Publish the healthy readings first, then report any stale sources.
       - name: Flag sources that could not be refreshed
-        if: steps.refresh.outputs.failed != ''
+        if: ${{ !cancelled() && steps.refresh.outputs.failed != '' }}
         env:
           FAILED: ${{ steps.refresh.outputs.failed }}
         run: |
