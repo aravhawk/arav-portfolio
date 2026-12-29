@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "retrievedAt": "2026-12-21T20:05:04.043Z",
+  "retrievedAt": "2026-12-29T02:34:27.975Z",
   "ollama": {
-    "retrievedAt": "2026-12-21T20:05:04.000Z",
+    "retrievedAt": "2026-12-29T02:34:27.975Z",
     "source": "https://ollama.com/aravhawk",
     "endpoints": [
       "https://ollama.com/aravhawk",
       "https://ollama.com/aravhawk/<model>"
     ],
-    "total": 19176,
+    "total": 19256,
     "models": [
       {
         "name": "qwen3.5-opus-4.6",
-        "pulls": 9758,
+        "pulls": 9787,
         "url": "https://ollama.com/aravhawk/qwen3.5-opus-4.6",
         "uploadedAt": "2026-04-01T03:58:00.000Z"
       },
@@ -24,63 +24,63 @@
       },
       {
         "name": "gemma4",
-        "pulls": 1429,
+        "pulls": 1459,
         "url": "https://ollama.com/aravhawk/gemma4",
         "uploadedAt": "2026-04-14T04:54:00.000Z"
       },
       {
         "name": "qwen3.6",
-        "pulls": 272,
+        "pulls": 278,
         "url": "https://ollama.com/aravhawk/qwen3.6",
         "uploadedAt": "2026-04-25T01:34:00.000Z"
       },
       {
         "name": "cadence-9b",
-        "pulls": 178,
+        "pulls": 193,
         "url": "https://ollama.com/aravhawk/cadence-9b",
         "uploadedAt": "2026-12-10T05:22:00.000Z"
       }
     ]
   },
   "npm": {
-    "retrievedAt": "2026-12-21T20:05:04.000Z",
+    "retrievedAt": "2026-12-29T02:34:27.975Z",
     "source": "https://www.npmjs.com/package/@aravhawk/cc-switch",
     "endpoints": [
       "https://api.npmjs.org/downloads/range/<start>:<end>/<package>",
       "https://api.npmjs.org/downloads/point/last-month/<package>"
     ],
-    "allTime": 11787,
-    "lastMonth": 1718,
+    "allTime": 12526,
+    "lastMonth": 2270,
     "packages": [
       {
         "name": "@aravhawk/cc-switch",
         "firstPublished": "2026-02-01",
-        "allTime": 11787,
-        "lastMonth": 1718,
+        "allTime": 12526,
+        "lastMonth": 2270,
         "url": "https://www.npmjs.com/package/@aravhawk/cc-switch"
       }
     ]
   },
   "contributions": {
-    "retrievedAt": "2026-12-21T20:05:04.000Z",
+    "retrievedAt": "2026-12-29T02:34:27.975Z",
     "source": "https://github.com/aravhawk",
     "endpoints": [
       "https://github.com/users/aravhawk/contributions?from=<YYYY>-01-01&to=<YYYY>-12-31",
       "https://github.com/users/aravhawk/contributions"
     ],
-    "lifetime": 7757,
+    "lifetime": 9203,
     "byYear": {
       "2021": 11,
       "2022": 16,
       "2023": 2,
       "2024": 162,
       "2025": 186,
-      "2026": 7380
+      "2026": 8826
     },
-    "last12Months": 7380
+    "last12Months": 8826
   },
   "mergedPrs": {
-    "retrievedAt": "2026-12-21T20:05:04.000Z",
+    "retrievedAt": "2026-12-29T02:34:27.975Z",
     "source": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk+-user%3Aaravhawk+-user%3Ainfiniflop+-user%3A2ALabz+-user%3Anextup-inspired+-user%3Anavkarcaterers+-repo%3AAvinashDevineni%2FThrasherAndChambersWebsite+-repo%3AKanishksasi%2FInvesto&type=pullrequests",
     "totalSource": "https://github.com/search?q=is%3Apr+is%3Amerged+is%3Apublic+author%3Aaravhawk&type=pullrequests",
     "endpoints": [
@@ -98,15 +98,29 @@
       "Kanishksasi/Investo"
     ],
     "requireMergedByOther": false,
-    "upstream": 29,
-    "total": 412,
+    "upstream": 31,
+    "total": 646,
     "ledger": [
       {
-        "repo": "jainara-git/t3code",
-        "number": 15,
-        "title": "Keep active Boat sandboxes renewed during stalled sync and monitor provider SSH connections",
-        "mergedAt": "2026-12-21T06:24:20Z",
-        "url": "https://github.com/jainara-git/t3code/pull/15"
+        "repo": "robinebers/openusage",
+        "number": 1834,
+        "title": "fix(vercel): check listed teams when the profile lookup returns 404",
+        "mergedAt": "2026-12-28T09:55:02Z",
+        "url": "https://github.com/robinebers/openusage/pull/1834"
+      },
+      {
+        "repo": "robinebers/openusage",
+        "number": 1823,
+        "title": "Add Vercel Token Pass support",
+        "mergedAt": "2026-12-27T04:25:32Z",
+        "url": "https://github.com/robinebers/openusage/pull/1823"
+      },
+      {
+        "repo": "Rsign1279/Bentonville-Theft-Auto-BTA-",
+        "number": 75,
+        "title": "Speed up stationary foliage updates 233× and door lookups 100×, raise HiDPI High from 810p to 1080p",
+        "mergedAt": "2026-12-22T00:40:01Z",
+        "url": "https://github.com/Rsign1279/Bentonville-Theft-Auto-BTA-/pull/75"
       },
       {
         "repo": "pingdotgg/t3code",
