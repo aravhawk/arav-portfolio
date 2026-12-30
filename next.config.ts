@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   images: { formats: ['image/avif', 'image/webp'], qualities: [75, 85, 90] },
   /* PostHog's API ends some paths in a slash; a redirect would break them. */
   skipTrailingSlashRedirect: true,
+  // Preserve the original query encoding on the aravhawk.com redirect.
+  skipProxyUrlNormalize: true,
   async redirects() {
     return [
       ...REDIRECT_HOSTS.map((host) => ({
@@ -32,7 +34,13 @@ const nextConfig: NextConfig = {
         permanent: true,
       })),
       // The flight was built at this address before it became the home page.
-      { source: '/flight', destination: '/', permanent: true },
+      // Keep the original path on aravhawk.com until its host redirect in src/proxy.ts.
+      {
+        source: '/flight',
+        missing: [{ type: 'host', value: 'aravhawk\\.com' }],
+        destination: '/',
+        permanent: true,
+      },
     ];
   },
   /* PostHog, first party: the SDK talks to /rime on this host and these pass it on to PostHog's US hosts
