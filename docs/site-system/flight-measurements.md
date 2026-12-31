@@ -489,7 +489,7 @@ measurement tools live in a separate directory so they never enter the site's de
 
 ```sh
 lab="$(mktemp -d)"
-printf '%s\n' '{"name":"flight-lab","private":true,"packageManager":"pnpm@11.29.1"}' > "$lab/package.json"
+printf '%s\n' '{"name":"flight-lab","private":true,"packageManager":"pnpm@11.29.2"}' > "$lab/package.json"
 pnpm --dir "$lab" add -D --ignore-scripts playwright@1.64.1 lighthouse@13.8.0 web-vitals@6.2.3
 pnpm --dir "$lab" exec playwright install chromium webkit
 export NODE_PATH="$lab/node_modules"

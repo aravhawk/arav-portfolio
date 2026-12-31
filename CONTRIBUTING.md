@@ -8,7 +8,7 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Set up
 
-You need Node 26 and pnpm 11.29.1 (both are pinned in `package.json`).
+You need Node 26 and pnpm 11.29.2 (both are pinned in `package.json`).
 
 ```sh
 pnpm install --frozen-lockfile
