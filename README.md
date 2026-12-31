@@ -9,7 +9,7 @@ Built with Next.js (App Router), React, TypeScript and Vitest.
 
 ## Run it
 
-You need Node 26 and pnpm 11.29.1 (both are pinned in `package.json`).
+You need Node 26 and pnpm 11.29.2 (both are pinned in `package.json`).
 
 ```sh
 git clone https://github.com/aravhawk/arav-portfolio.git
@@ -28,7 +28,7 @@ Paste this into Claude Code, Codex or Grok Bot:
 Set up and verify https://github.com/aravhawk/arav-portfolio.git on this machine.
 
 1. Clone it and read README.md and AGENTS.md.
-2. Check for Node 26 and pnpm 11.29.1. If either is missing, tell me before you
+2. Check for Node 26 and pnpm 11.29.2. If either is missing, tell me before you
    install anything system-wide.
 3. Run: pnpm install --frozen-lockfile
 4. No environment variables are required. Only if I give you values, put them in
