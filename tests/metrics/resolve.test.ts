@@ -593,6 +593,13 @@ describe('contributions window', () => {
     expect(metrics.contributions.total).toMatchObject({ value: 2377 - 2000 + 2300 + 4, live: true });
   });
 
+  it('keeps the snapshot years intact when the first read of a new year fails', async () => {
+    const snapshot = makeSnapshot();
+    const now = new Date('2027-01-02T09:00:00.000Z');
+    const { metrics } = await run(() => new Error('offline'), { snapshot, now });
+    expect(metrics.contributions.byYear).toEqual(snapshot.contributions.byYear);
+  });
+
   it('a new year with no activity yet counts as zero, not as a failure', async () => {
     const snapshot = makeSnapshot();
     snapshot.contributions.retrievedAt = '2027-01-04T11:00:00.000Z';
