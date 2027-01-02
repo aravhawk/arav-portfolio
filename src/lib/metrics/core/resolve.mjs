@@ -249,7 +249,7 @@ export function resolveContributions(previous, result, { config, now, force }, n
     });
     if (needed && !picked.live) lifetimeLive = false;
     if (!picked.live && worthNoting(picked.reason)) note(`${key}: ${picked.reason}`);
-    byYear[key] = picked.value ?? 0;
+    if (picked.value !== null) byYear[key] = picked.value;
   }
   const yearSum = Object.values(byYear).reduce((sum, value) => sum + value, 0);
   const usable = isPositiveInteger(yearSum);
